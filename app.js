@@ -1,0 +1,480 @@
+const MARKS = [
+  { points: 35, label: "Minimum order" },
+  { points: 39, label: "Half shipping" },
+  { points: 44, label: "Free shipping" },
+];
+
+const CART_KEY = "pointwise.cart.v1";
+
+const state = {
+  products: [],
+  query: "",
+  section: "",
+  category: "",
+  sort: "value",
+  dir: "asc",
+  cart: loadCart(),
+};
+
+const els = {
+  q: document.getElementById("q"),
+  sort: document.getElementById("sort"),
+  rail: document.getElementById("rail"),
+  rows: document.getElementById("rows"),
+  count: document.getElementById("count"),
+  cart: document.getElementById("cart"),
+};
+
+function loadCart() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
+    const cart = {};
+    for (const [item, qty] of Object.entries(raw)) {
+      const n = Number(qty);
+      if (Number.isFinite(n) && n > 0) cart[item] = Math.floor(n);
+    }
+    return cart;
+  } catch {
+    return {};
+  }
+}
+
+function saveCart() {
+  localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+}
+
+function money(n) {
+  if (n == null || n === "") return "";
+  return Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
+
+function pointsOf(product) {
+  const n = Number(product.points);
+  return Number.isFinite(n) ? n : null;
+}
+
+function valueOf(product) {
+  const pts = pointsOf(product);
+  if (!pts) return null;
+  return product.memberPrice / pts;
+}
+
+function leafOf(product) {
+  const prefix = product.section + " · ";
+  if (product.category.startsWith(prefix)) return product.category.slice(prefix.length);
+  return "";
+}
+
+function sections() {
+  const order = [];
+  const map = new Map();
+  for (const product of state.products) {
+    if (!map.has(product.section)) {
+      map.set(product.section, new Map());
+      order.push(product.section);
+    }
+    const leaf = leafOf(product);
+    const bucket = map.get(product.section);
+    const key = leaf || "";
+    bucket.set(key, (bucket.get(key) || 0) + 1);
+  }
+  return order.map((section) => ({
+    section,
+    total: [...map.get(section).values()].reduce((a, b) => a + b, 0),
+    leaves: [...map.get(section).entries()].filter(([name]) => name),
+  }));
+}
+
+function filtered() {
+  const q = state.query.trim().toLowerCase();
+  return state.products.filter((product) => {
+    if (state.category && product.category !== state.category) return false;
+    if (!state.category && state.section && product.section !== state.section) return false;
+    if (!q) return true;
+    return (
+      product.name.toLowerCase().includes(q) ||
+      product.item.toLowerCase().includes(q) ||
+      product.category.toLowerCase().includes(q)
+    );
+  });
+}
+
+function sorted(list) {
+  const dir = state.dir === "desc" ? -1 : 1;
+  const copy = list.slice();
+  copy.sort((a, b) => {
+    if (state.sort === "value") {
+      const av = valueOf(a);
+      const bv = valueOf(b);
+      if (av == null && bv == null) return a.name.localeCompare(b.name);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av !== bv) return (av - bv) * dir;
+      return a.name.localeCompare(b.name);
+    }
+    let cmp = 0;
+    if (state.sort === "name") cmp = a.name.localeCompare(b.name);
+    else if (state.sort === "non") cmp = a.nonMemberPrice - b.nonMemberPrice;
+    else if (state.sort === "member") cmp = a.memberPrice - b.memberPrice;
+    else if (state.sort === "points") cmp = pointsOf(a) - pointsOf(b);
+    if (cmp === 0) cmp = a.name.localeCompare(b.name);
+    return cmp * dir;
+  });
+  return copy;
+}
+
+function cartQty(item) {
+  return state.cart[item] || 0;
+}
+
+function cartPoints() {
+  let total = 0;
+  for (const product of state.products) {
+    const qty = cartQty(product.item);
+    if (!qty) continue;
+    const pts = pointsOf(product);
+    if (pts) total += pts * qty;
+  }
+  return total;
+}
+
+function nextWords(total) {
+  const next = MARKS.find((mark) => total < mark.points);
+  if (!next) return "Free shipping is met.";
+  const remain = next.points - total;
+  const noun = remain === 1 ? "point" : "points";
+  return remain + " " + noun + " to " + next.label + ".";
+}
+
+function renderRail() {
+  const frag = document.createDocumentFragment();
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = !state.section && !state.category ? "active" : "";
+  all.dataset.section = "";
+  all.dataset.category = "";
+  all.append(textSpan("All products"), countSpan(state.products.length));
+  frag.append(all);
+
+  for (const group of sections()) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.section = group.section;
+    btn.dataset.category = "";
+    if (state.section === group.section && !state.category) btn.className = "active";
+    btn.append(textSpan(group.section), countSpan(group.total));
+    frag.append(btn);
+    const open = state.section === group.section || group.leaves.some(([name]) => state.category === group.section + " · " + name);
+    if (open) {
+      for (const [name, n] of group.leaves) {
+        const sub = document.createElement("button");
+        sub.type = "button";
+        sub.className = "sub";
+        const full = group.section + " · " + name;
+        sub.dataset.section = group.section;
+        sub.dataset.category = full;
+        if (state.category === full) sub.classList.add("active");
+        sub.append(textSpan(name), countSpan(n));
+        frag.append(sub);
+      }
+    }
+  }
+  els.rail.replaceChildren(frag);
+}
+
+function textSpan(value) {
+  const span = document.createElement("span");
+  span.textContent = value;
+  return span;
+}
+
+function countSpan(n) {
+  const span = document.createElement("span");
+  span.className = "n";
+  span.textContent = String(n);
+  return span;
+}
+
+function renderTable() {
+  const list = sorted(filtered());
+  const frag = document.createDocumentFragment();
+  for (const product of list) {
+    const qty = cartQty(product.item);
+    const tr = document.createElement("tr");
+    tr.dataset.item = product.item;
+    if (qty) tr.className = "in-cart";
+
+    const nameTd = document.createElement("td");
+    const name = document.createElement("div");
+    name.className = "name";
+    name.textContent = product.name;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = "Item " + product.item + " · " + product.category;
+    nameTd.append(name, meta);
+
+    const non = document.createElement("td");
+    non.className = "num non";
+    non.textContent = money(product.nonMemberPrice);
+
+    const member = document.createElement("td");
+    member.className = "num member";
+    member.textContent = money(product.memberPrice);
+    const ratio = valueOf(product);
+    if (ratio != null) {
+      const per = document.createElement("span");
+      per.className = "per";
+      per.textContent = ratio.toLocaleString("en-US", { style: "currency", currency: "USD" }) + " / pt";
+      member.append(per);
+    }
+
+    const pts = document.createElement("td");
+    pts.className = "num";
+    const pval = pointsOf(product);
+    pts.textContent = pval == null ? "" : String(pval);
+
+    const act = document.createElement("td");
+    act.className = "act";
+    if (!qty) {
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "add";
+      add.dataset.op = "add";
+      add.textContent = "Add";
+      act.append(add);
+    } else {
+      const stepper = document.createElement("div");
+      stepper.className = "stepper";
+      const minus = document.createElement("button");
+      minus.type = "button";
+      minus.className = "minus";
+      minus.dataset.op = "dec";
+      minus.setAttribute("aria-label", "Remove one " + product.name);
+      minus.textContent = "−";
+      const q = document.createElement("span");
+      q.className = "qty-n";
+      q.textContent = String(qty);
+      const plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "plus";
+      plus.dataset.op = "inc";
+      plus.setAttribute("aria-label", "Add another " + product.name);
+      plus.textContent = "+";
+      stepper.append(minus, q, plus);
+      const label = document.createElement("p");
+      label.className = "in-label";
+      label.textContent = "In cart";
+      act.append(stepper, label);
+    }
+
+    tr.append(nameTd, non, member, pts, act);
+    frag.append(tr);
+  }
+  if (!list.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 5;
+    td.textContent = "No products match.";
+    tr.append(td);
+    frag.append(tr);
+  }
+  els.rows.replaceChildren(frag);
+  const noun = list.length === 1 ? "product" : "products";
+  els.count.textContent = list.length + " " + noun;
+  markSortHeaders();
+}
+
+function markSortHeaders() {
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    if (th.dataset.sort === state.sort) {
+      th.setAttribute("aria-sort", state.dir === "desc" ? "descending" : "ascending");
+    } else {
+      th.removeAttribute("aria-sort");
+    }
+  });
+}
+
+function renderCart(bump) {
+  const total = cartPoints();
+  els.cart.replaceChildren();
+
+  const big = document.createElement("p");
+  big.className = "point-total" + (bump ? " bump" : "");
+  big.textContent = String(total);
+  const cap = document.createElement("p");
+  cap.className = "point-caption";
+  cap.textContent = "points";
+
+  const track = document.createElement("div");
+  track.className = "track";
+  const fill = document.createElement("div");
+  fill.className = "track-fill";
+  const capPoints = MARKS[MARKS.length - 1].points;
+  fill.style.width = Math.min(100, (total / capPoints) * 100) + "%";
+  track.append(fill);
+
+  const list = document.createElement("ul");
+  list.className = "mark-list";
+  const next = MARKS.find((mark) => total < mark.points);
+  for (const mark of MARKS) {
+    const li = document.createElement("li");
+    if (total >= mark.points) li.className = "met";
+    else if (next && mark.points === next.points) li.className = "is-next";
+    const name = document.createElement("span");
+    name.textContent = mark.points + " " + mark.label;
+    const flag = document.createElement("span");
+    flag.textContent = total >= mark.points ? "Met" : "";
+    li.append(name, flag);
+    list.append(li);
+  }
+
+  const words = document.createElement("p");
+  words.className = "next-words";
+  words.textContent = nextWords(total);
+
+  els.cart.append(big, cap, track, list, words);
+
+  const lines = state.products.filter((product) => cartQty(product.item) > 0);
+  if (!lines.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Nothing picked yet. Add a row and the point total moves.";
+    els.cart.append(empty);
+    return;
+  }
+
+  const ul = document.createElement("ul");
+  ul.className = "lines";
+  for (const product of lines) {
+    const qty = cartQty(product.item);
+    const pts = pointsOf(product) || 0;
+    const li = document.createElement("li");
+    const name = document.createElement("div");
+    name.className = "line-name";
+    name.textContent = product.name;
+    const meta = document.createElement("div");
+    meta.className = "line-meta";
+    meta.textContent = "Qty " + qty + " · " + money(product.memberPrice) + " member";
+    const linePts = document.createElement("div");
+    linePts.className = "line-pts";
+    const amber = document.createElement("span");
+    amber.textContent = String(pts * qty);
+    linePts.append(amber, document.createTextNode(" pts"));
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "remove";
+    remove.dataset.remove = product.item;
+    remove.textContent = "Remove";
+    li.append(name, linePts, meta, remove);
+    ul.append(li);
+  }
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "clear";
+  clear.id = "clear";
+  clear.textContent = "Clear cart";
+  els.cart.append(ul, clear);
+}
+
+function floater(anchor, label) {
+  if (!anchor) return;
+  const el = document.createElement("span");
+  el.className = "floater";
+  el.textContent = label;
+  const rect = anchor.getBoundingClientRect();
+  el.style.left = rect.left + rect.width / 2 + "px";
+  el.style.top = rect.top + "px";
+  document.body.append(el);
+  setTimeout(() => el.remove(), 700);
+}
+
+function setQty(item, qty, anchor) {
+  const before = cartPoints();
+  if (qty <= 0) delete state.cart[item];
+  else state.cart[item] = qty;
+  saveCart();
+  const product = state.products.find((row) => row.item === item);
+  const delta = cartPoints() - before;
+  if (delta > 0 && anchor) floater(anchor, "+" + delta);
+  renderTable();
+  renderCart(delta !== 0);
+  renderRail();
+}
+
+function defaultDir(sort) {
+  if (sort === "points") return "desc";
+  return "asc";
+}
+
+els.q.addEventListener("input", () => {
+  state.query = els.q.value;
+  renderTable();
+});
+
+els.sort.addEventListener("change", () => {
+  state.sort = els.sort.value;
+  state.dir = defaultDir(state.sort);
+  renderTable();
+});
+
+document.querySelector("thead").addEventListener("click", (event) => {
+  const th = event.target.closest("th[data-sort]");
+  if (!th) return;
+  const key = th.dataset.sort;
+  if (state.sort === key) state.dir = state.dir === "asc" ? "desc" : "asc";
+  else {
+    state.sort = key;
+    state.dir = defaultDir(key);
+  }
+  els.sort.value = key;
+  renderTable();
+});
+
+els.rail.addEventListener("click", (event) => {
+  const btn = event.target.closest("button");
+  if (!btn) return;
+  state.section = btn.dataset.section || "";
+  state.category = btn.dataset.category || "";
+  renderRail();
+  renderTable();
+});
+
+els.rows.addEventListener("click", (event) => {
+  const btn = event.target.closest("button");
+  if (!btn) return;
+  const tr = btn.closest("tr");
+  const item = tr && tr.dataset.item;
+  if (!item) return;
+  const qty = cartQty(item);
+  if (btn.dataset.op === "add" || btn.dataset.op === "inc") setQty(item, qty + 1, btn);
+  if (btn.dataset.op === "dec") setQty(item, qty - 1, btn);
+});
+
+els.cart.addEventListener("click", (event) => {
+  const remove = event.target.closest("[data-remove]");
+  if (remove) {
+    setQty(remove.dataset.remove, 0);
+    return;
+  }
+  if (event.target.id === "clear") {
+    state.cart = {};
+    saveCart();
+    renderTable();
+    renderCart(true);
+  }
+});
+
+fetch("data/products.json")
+  .then((res) => {
+    if (!res.ok) throw new Error("Could not load products.json");
+    return res.json();
+  })
+  .then((data) => {
+    state.products = data.products;
+    renderRail();
+    renderTable();
+    renderCart(false);
+  })
+  .catch((err) => {
+    els.count.textContent = err.message;
+  });
