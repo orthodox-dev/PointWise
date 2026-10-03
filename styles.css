@@ -1173,3 +1173,172 @@ body.charts .chart-block h2 {
     max-width: 100%;
   }
 }
+
+.layout-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.layout-tabs button {
+  flex: 1 1 8rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid #CFD6D2;
+  background: var(--white);
+  color: var(--text);
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.layout-tabs button.on,
+.layout-tabs button[aria-selected="true"] {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: var(--white);
+}
+
+.cat-toggle { display: none; }
+
+.deal-toggle {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #CFD6D2;
+  background: var(--white);
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+tr.package-row td:first-child { box-shadow: inset 3px 0 0 var(--leaf); }
+
+@media (max-width: 800px) {
+  body.layout-sticky .top {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--page);
+  }
+
+  body.layout-collapsed .cat-pick { display: none; }
+
+  body.layout-collapsed .cat-toggle {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid #CFD6D2;
+    background: var(--white);
+    color: var(--text);
+    font-weight: 750;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  body.layout-collapsed.is-cats-open .rail-scroll {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    gap: 8px;
+  }
+
+  body.layout-collapsed.is-cats-open .rail-scroll button {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  #rows tr.package-row {
+    margin-left: 0;
+    border-left: 3px solid var(--leaf);
+  }
+}
+
+/* Layout tabs apply at every width, not only on a phone. */
+body.layout-compact .rail-scroll { display: none; }
+
+body.layout-compact .cat-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+body.layout-sticky .cat-pick { display: none; }
+
+body.layout-sticky .cat-toggle { display: none; }
+
+body.layout-sticky .rail-scroll { display: contents; }
+
+body.layout-sticky .top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--page);
+  border-bottom: 3px solid var(--leaf);
+  box-shadow: 0 10px 28px rgba(26, 31, 28, 0.16);
+}
+
+body.layout-collapsed .cat-pick { display: none; }
+
+body.layout-collapsed .rail-scroll { display: none; }
+
+body.layout-collapsed .cat-toggle {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #CFD6D2;
+  background: var(--white);
+  color: var(--text);
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
+
+body.layout-collapsed.is-cats-open .rail-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+body.layout-collapsed.is-cats-open .rail-scroll button {
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 800px) {
+  body.layout-sticky .rail-scroll {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+  }
+
+  body.layout-sticky .rail-scroll button {
+    width: auto;
+    flex: 0 0 auto;
+  }
+}

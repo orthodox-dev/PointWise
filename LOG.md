@@ -84,3 +84,14 @@ A future products.json replace must keep stable item ids and must not clear poin
 ## Pages, mark targets, phone
 
 Catalog, Cart desk, and Charts are one pill row. Cheapest on a mark puts the lowest-dollar whole lines that reach it in Counts, or says how many points are still short. Charts share one board of white cards. Under 800px the name, pills, chips, product blocks, cart bar, and chart cards fit a phone.
+
+
+## Package deals in the catalog
+
+A row is a package deal only if its name matches /\d+-Pack/ OR /\bBundle\b/ OR /Includes/ (Save an additional often accompanies these; it is not enough by itself).
+
+Attach that deal under a single-item row ONLY when, after stripping trademark symbols and the pack/bundle tail, the deal name equals exactly ONE single-item product name (normalized, case-insensitive). If it matches zero or more than one (flavor variants), leave the deal as its own top-level row. Never merge two different products.
+
+Collapsed row shows the single item's points and member price. Expanded deals show their own points, prices, and their own item numbers. Cart and favorites still key off item number.
+
+On the June 2026 list this nests 4 package deals and leaves 219 package deals as their own rows. The other rows are single items.
