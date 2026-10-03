@@ -19,6 +19,7 @@ const state = {
   favoritesOnly: false,
   addingList: false,
   deleteArmed: false,
+  cartOpen: false,
 };
 
 const els = {
@@ -333,20 +334,22 @@ function armOrDeleteList() {
 function renderRail() {
   const frag = document.createDocumentFragment();
   frag.append(renderListControls());
+  const scroll = document.createElement("div");
+  scroll.className = "rail-scroll";
   const favBtn = document.createElement("button");
   favBtn.type = "button";
   favBtn.className = "fav-chip" + (state.favoritesOnly ? " on" : "");
   favBtn.dataset.favorites = "1";
   favBtn.setAttribute("aria-pressed", state.favoritesOnly ? "true" : "false");
   favBtn.append(textSpan(listTitle()), countSpan(state.favorites.size));
-  frag.append(favBtn);
+  scroll.append(favBtn);
   const all = document.createElement("button");
   all.type = "button";
   all.className = !state.section && !state.category ? "active" : "";
   all.dataset.section = "";
   all.dataset.category = "";
   all.append(textSpan("All products"), countSpan(state.products.length));
-  frag.append(all);
+  scroll.append(all);
 
   for (const group of sections()) {
     const btn = document.createElement("button");
@@ -355,7 +358,7 @@ function renderRail() {
     btn.dataset.category = "";
     if (state.section === group.section && !state.category) btn.className = "active";
     btn.append(textSpan(group.section), countSpan(group.total));
-    frag.append(btn);
+    scroll.append(btn);
     const open = state.section === group.section || group.leaves.some(([name]) => state.category === group.section + " · " + name);
     if (open) {
       for (const [name, n] of group.leaves) {
@@ -367,10 +370,11 @@ function renderRail() {
         sub.dataset.category = full;
         if (state.category === full) sub.classList.add("active");
         sub.append(textSpan(name), countSpan(n));
-        frag.append(sub);
+        scroll.append(sub);
       }
     }
   }
+  frag.append(scroll);
   els.rail.replaceChildren(frag);
 }
 
@@ -500,9 +504,28 @@ function markSortHeaders() {
   });
 }
 
+
+function placeCart(body, total) {
+  const bar = document.createElement("button");
+  bar.type = "button";
+  bar.className = "cart-bar";
+  bar.setAttribute("aria-expanded", state.cartOpen ? "true" : "false");
+  const totalEl = document.createElement("span");
+  totalEl.className = "cart-bar-total";
+  totalEl.textContent = String(total) + " points";
+  const nextEl = document.createElement("span");
+  nextEl.className = "cart-bar-next";
+  const mark = MARKS.find(function (item) { return total < item.points; });
+  nextEl.textContent = mark ? "Next " + mark.points : "44 met";
+  bar.append(totalEl, nextEl);
+  els.cart.classList.toggle("is-open", !!state.cartOpen);
+  els.cart.replaceChildren(body, bar);
+}
+
 function renderCart(bump) {
   const total = cartPoints();
-  els.cart.replaceChildren();
+  const body = document.createElement("div");
+  body.className = "cart-body";
 
   const big = document.createElement("p");
   big.className = "point-total" + (bump ? " bump" : "");
@@ -538,14 +561,15 @@ function renderCart(bump) {
   words.className = "next-words";
   words.textContent = nextWords(total);
 
-  els.cart.append(big, cap, track, list, words);
+  body.append(big, cap, track, list, words);
 
   const lines = state.products.filter((product) => cartQty(product.item) > 0);
   if (!lines.length) {
     const empty = document.createElement("p");
     empty.className = "empty";
     empty.textContent = "Nothing picked yet. Add a row and the point total moves.";
-    els.cart.append(empty);
+    body.append(empty);
+    placeCart(body, total);
     return;
   }
 
@@ -579,7 +603,8 @@ function renderCart(bump) {
   clear.className = "clear";
   clear.id = "clear";
   clear.textContent = "Clear cart";
-  els.cart.append(ul, clear);
+  body.append(ul, clear);
+  placeCart(body, total);
 }
 
 function floater(anchor, label) {
@@ -686,6 +711,13 @@ els.rows.addEventListener("click", (event) => {
 });
 
 els.cart.addEventListener("click", (event) => {
+  const bar = event.target.closest(".cart-bar");
+  if (bar) {
+    state.cartOpen = !state.cartOpen;
+    els.cart.classList.toggle("is-open", state.cartOpen);
+    bar.setAttribute("aria-expanded", state.cartOpen ? "true" : "false");
+    return;
+  }
   const remove = event.target.closest("[data-remove]");
   if (remove) {
     setQty(remove.dataset.remove, 0);

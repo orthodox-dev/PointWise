@@ -11,6 +11,8 @@ const state = {
   cart: loadCart(),
   lanes: {},
   moved: false,
+  markSort: false,
+  markMiss: null,
   query: "",
   priceNote: "",
   priceSeq: {},
@@ -75,6 +77,8 @@ function applySuggestion() {
   }
   state.lanes = lanes;
   state.moved = false;
+  state.markSort = false;
+  state.markMiss = null;
 }
 
 function commitQty(item, qty) {
@@ -114,7 +118,54 @@ function totalsFromLanes() {
       countsPoints += pts;
     }
   }
+  if (state.markSort) {
+    counts.sort(function (a, b) {
+      return dollarsPerPointLine(a) - dollarsPerPointLine(b) || String(a.item).localeCompare(String(b.item));
+    });
+  }
   return { counts: counts, covered: covered, countsPoints: countsPoints, coveredPoints: coveredPoints };
+}
+
+function dollarsPerPointLine(line) {
+  if (!(line.points > 0)) return Infinity;
+  return line.memberPrice / line.points;
+}
+
+function shortfallWords(miss) {
+  const noun = miss.shortfall === 1 ? "point" : "points";
+  return miss.shortfall + " " + noun + " short of " + miss.mark + ".";
+}
+
+function cheapestButton(mark, withNumber) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "cheapest";
+  btn.textContent = withNumber ? "Cheapest " + mark.points : "Cheapest";
+  btn.setAttribute("aria-label", "Cheapest lines for " + mark.points + " " + mark.label);
+  btn.addEventListener("click", function () { applyMark(mark.points); });
+  return btn;
+}
+
+function applyMark(mark) {
+  const result = window.PointwiseSplit.splitToMark(linesFromCart(), mark);
+  if (!result.reached) {
+    state.markMiss = { mark: mark, shortfall: result.shortfall };
+    renderDesk();
+    return;
+  }
+  const chosen = {};
+  for (let i = 0; i < result.counts.length; i++) chosen[result.counts[i]] = true;
+  const lanes = {};
+  const lines = linesFromCart();
+  for (let i = 0; i < lines.length; i++) {
+    lanes[lines[i].item] = chosen[lines[i].item] ? "counts" : "covered";
+  }
+  state.lanes = lanes;
+  state.moved = true;
+  state.markSort = true;
+  state.markMiss = null;
+  recordDeskHistory();
+  renderDesk();
 }
 
 function cartPointTotal() {
@@ -158,6 +209,7 @@ function moveLine(item, lane) {
   if (current === lane) return;
   state.lanes[item] = lane;
   state.moved = true;
+  state.markMiss = null;
   recordDeskHistory();
   renderDesk();
 }
@@ -407,6 +459,8 @@ function renderDesk() {
 
   const markList = document.createElement("ul");
   markList.className = "mark-list";
+  const cheapRow = document.createElement("div");
+  cheapRow.className = "cheapest-row";
   const next = MARKS.find(function (mark) { return view.countsPoints < mark.points; });
   for (let i = 0; i < MARKS.length; i++) {
     const mark = MARKS[i];
@@ -414,17 +468,19 @@ function renderDesk() {
     if (view.countsPoints >= mark.points) li.className = "met";
     else if (next && mark.points === next.points) li.className = "is-next";
     const name = document.createElement("span");
+    name.className = "mark-name";
     name.textContent = mark.points + " " + mark.label;
     const flag = document.createElement("span");
     flag.textContent = view.countsPoints >= mark.points ? "Met" : "";
-    li.append(name, flag);
+    li.append(name, cheapestButton(mark, false), flag);
     markList.append(li);
+    cheapRow.append(cheapestButton(mark, true));
   }
 
   const words = document.createElement("p");
   words.className = "next-words";
-  words.textContent = nextWords(view.countsPoints);
-  summary.append(totals, track, markList, words);
+  words.textContent = state.markMiss ? shortfallWords(state.markMiss) : nextWords(view.countsPoints);
+  summary.append(totals, track, cheapRow, markList, words);
 
   const banner = document.createElement("p");
   banner.className = "banner-line";

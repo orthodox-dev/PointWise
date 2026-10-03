@@ -1,6 +1,6 @@
 const assert = require("assert");
 const fs = require("fs");
-const { splitCart } = require("./cart-split.js");
+const { splitCart, splitToMark } = require("./cart-split.js");
 const { applyMemberPriceText } = require("./server.js");
 const prices = require("./price-overrides.js");
 
@@ -254,6 +254,51 @@ function assertWhole(result, lines) {
   assert.strictEqual(applyMemberPriceText(original, "400", Number.NaN).error, "non-numeric price");
   assert.strictEqual(applyMemberPriceText(original, "", 1).error, "missing item");
   assert.strictEqual(fs.readFileSync("data/products.json", "utf8"), original);
+}
+
+
+{
+  const lines = [
+    { item: "ship", qty: 1, points: 44, memberPrice: 40 },
+    { item: "a", qty: 1, points: 18, memberPrice: 2 },
+    { item: "b", qty: 1, points: 18, memberPrice: 2 },
+  ];
+  const full = splitCart(lines);
+  assert.strictEqual(full.target, 44);
+  assert.strictEqual(lane(full, "ship"), "counts");
+  assert.strictEqual(full.countsDollars, 40);
+  const cheap = splitToMark(lines, 35);
+  assert.strictEqual(cheap.reached, true);
+  assert.strictEqual(cheap.shortfall, 0);
+  assert.deepStrictEqual(cheap.counts.slice().sort(), ["a", "b"]);
+}
+
+{
+  const lines = [
+    { item: "low", qty: 1, points: 30, memberPrice: 4 },
+    { item: "zero", qty: 1, points: 0, memberPrice: 1 },
+  ];
+  const miss = splitToMark(lines, 39);
+  assert.strictEqual(miss.reached, false);
+  assert.strictEqual(miss.shortfall, 9);
+  assert.deepStrictEqual(miss.counts, []);
+}
+
+{
+  const lines = [
+    { item: "exact", qty: 1, points: 35, memberPrice: 20 },
+    { item: "spend", qty: 1, points: 40, memberPrice: 3 },
+  ];
+  assert.deepStrictEqual(splitToMark(lines, 35).counts, ["spend"]);
+}
+
+{
+  const lines = [
+    { item: "one", qty: 1, points: 36, memberPrice: 10 },
+    { item: "l", qty: 1, points: 18, memberPrice: 5 },
+    { item: "r", qty: 1, points: 18, memberPrice: 5 },
+  ];
+  assert.deepStrictEqual(splitToMark(lines, 35).counts, ["one"]);
 }
 
 console.log("cart-split tests passed");

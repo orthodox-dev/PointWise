@@ -80,3 +80,7 @@ The page draws three inline pictures, with no chart library. Points over time is
 Producing a new products.json from a scrape or an API is still not built. Do not deploy. Preview remains node server.js 8737.
 
 A future products.json replace must keep stable item ids and must not clear pointwise.favoriteLists.v1, pointwise.favorites.v1, pointwise.cart.v1, pointwise.priceOverrides.v1, or pointwise.cartHistory.v1.
+
+## Pages, mark targets, phone
+
+Catalog, Cart desk, and Charts are one pill row. Cheapest on a mark puts the lowest-dollar whole lines that reach it in Counts, or says how many points are still short. Charts share one board of white cards. Under 800px the name, pills, chips, product blocks, cart bar, and chart cards fit a phone.

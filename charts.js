@@ -56,15 +56,18 @@ function currentLines(products) {
   return lines;
 }
 
-function section(title, copy) {
+function section(title, figure, copy) {
   const block = document.createElement("section");
   block.className = "chart-block";
   const h = document.createElement("h2");
   h.textContent = title;
+  const big = document.createElement("p");
+  big.className = "chart-figure";
+  big.textContent = figure;
   const p = document.createElement("p");
   p.className = "chart-copy";
   p.textContent = copy;
-  block.append(h, p);
+  block.append(h, big, p);
   return block;
 }
 
@@ -77,6 +80,7 @@ function shorten(text, max) {
 function pointsChart(history, live) {
   const block = section(
     "Points over time",
+    String(live.countsPoints),
     "Counts are the points that move the marks. Covered points are not on this line."
   );
   const series = history.length ? history : [live];
@@ -134,8 +138,11 @@ function pointsChart(history, live) {
 }
 
 function categoryChart(lines) {
+  let pointed = 0;
+  for (let i = 0; i < lines.length; i++) pointed += lines[i].qty * lines[i].points;
   const block = section(
     "Points by category",
+    String(pointed),
     "Counts move the marks. Covered is Melaleuca points or free dollars and does not."
   );
   const groups = new Map();
@@ -222,8 +229,11 @@ function priceRows(lines) {
 }
 
 function dollarsChart(lines) {
+  let sum = 0;
+  for (let i = 0; i < lines.length; i++) sum += lines[i].qty * lines[i].memberPrice;
   const block = section(
     "Member dollars",
+    money(Math.round(sum * 100) / 100),
     "This is dollars, not points. Each bar is the member price times quantity."
   );
   const rows = priceRows(lines);

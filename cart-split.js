@@ -147,5 +147,79 @@
     return best ? idsFrom(best) : [];
   }
 
-  return { splitCart: splitCart };
+
+  function splitToMark(input, mark) {
+    const lines = normalize(input);
+    const target = Number(mark);
+    let positive = 0;
+    const fillers = [];
+    for (let i = 0; i < lines.length; i++) {
+      if (!(lines[i].linePoints > 0)) continue;
+      positive += lines[i].linePoints;
+      fillers.push(lines[i]);
+    }
+    if (!(positive >= target)) {
+      return { reached: false, shortfall: target - positive, counts: [] };
+    }
+    return { reached: true, shortfall: 0, counts: chooseCheapest(fillers, target) };
+  }
+
+  function betterCheap(a, b) {
+    if (a.cents !== b.cents) return a.cents < b.cents;
+    if (a.leftover !== b.leftover) return a.leftover < b.leftover;
+    if (a.count !== b.count) return a.count < b.count;
+    return a.key < b.key;
+  }
+
+  function betterBuild(a, b) {
+    if (a.cents !== b.cents) return a.cents < b.cents;
+    if (a.count !== b.count) return a.count < b.count;
+    return a.key < b.key;
+  }
+
+  // Lowest member dollars at or above the mark, then least leftover points,
+  // then fewest lines. 0-point lines are not passed in.
+  function chooseCheapest(lines, target) {
+    let states = new Map();
+    states.set(0, withKey({ cents: 0, count: 0, parent: null, item: null }));
+    let best = null;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const additions = [];
+      for (const pair of states) {
+        const pts = pair[0];
+        const node = pair[1];
+        const npts = pts + line.linePoints;
+        const next = withKey({
+          cents: node.cents + line.lineCents,
+          count: node.count + 1,
+          parent: node,
+          item: line.item,
+        });
+        if (npts >= target) {
+          const candidate = {
+            cents: next.cents,
+            leftover: npts - target,
+            count: next.count,
+            key: next.key,
+            node: next,
+          };
+          if (!best || betterCheap(candidate, best)) best = candidate;
+        } else {
+          additions.push([npts, next]);
+        }
+      }
+      for (let j = 0; j < additions.length; j++) {
+        const pts = additions[j][0];
+        const node = additions[j][1];
+        const prev = states.get(pts);
+        if (!prev || betterBuild(node, prev)) states.set(pts, node);
+      }
+    }
+
+    return best ? idsFrom(best.node) : [];
+  }
+
+  return { splitCart: splitCart, splitToMark: splitToMark };
 });
