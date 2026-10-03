@@ -56,51 +56,88 @@
     addBtn.hidden = false;
   }
 
+  function favoriteIds() {
+    try {
+      const raw = JSON.parse(localStorage.getItem("pointwise.favoriteLists.v1") || "null");
+      if (!raw || !Array.isArray(raw.lists) || !raw.lists.length) return [];
+      let list = raw.lists[0];
+      for (let i = 0; i < raw.lists.length; i++) {
+        if (raw.lists[i] && raw.lists[i].id === raw.activeId) list = raw.lists[i];
+      }
+      return Array.isArray(list.items) ? list.items.map(String) : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function pullOn() {
+    const box = document.getElementById("pull-recommended");
+    return !box || box.checked;
+  }
+
+  function suggestionOptions() {
+    if (!pullOn()) return { shuffle: true };
+    let history = [];
+    if (window.PointwiseHistory) history = window.PointwiseHistory.read(localStorage);
+    let cart = {};
+    try {
+      cart = JSON.parse(localStorage.getItem(CART_KEY) || "{}");
+    } catch (err) {
+      cart = {};
+    }
+    const favs = favoriteIds();
+    return {
+      pull: true,
+      favoriteItems: favs,
+      weights: window.PointwiseIdeas.categorySignals(state.products, cart, favs, history)
+    };
+  }
+
   function runPlans() {
-    return window.PointwiseIdeas.plans(state.products, selectedNames(), state.mark);
+    return window.PointwiseIdeas.plans(state.products, selectedNames(), state.mark, suggestionOptions());
+  }
+
+  function showResult(result, which) {
+    if (!result.ok && result.reason === "empty") {
+      clearPreview();
+      statusEl.textContent = "Pick at least one category.";
+      return;
+    }
+    if (!result.ok && result.reason === "short") {
+      clearPreview();
+      statusEl.textContent = "These categories are " + result.short + " points short of " + state.mark + ".";
+      return;
+    }
+    if (result.shuffled) {
+      state.carts = result.carts;
+      state.shuffleAt = 0;
+      showCart(result.carts[0], which === "shuffle" ? "Another mix." : "A new mix.");
+      return;
+    }
+    state.carts = result.carts;
+    if (which === "shuffle") {
+      if (result.carts.length < 2) {
+        state.shuffleAt = 0;
+        showCart(result.carts[0], "Only one mix reaches " + state.mark + ".");
+        return;
+      }
+      state.shuffleAt = (state.shuffleAt % (result.carts.length - 1)) + 1;
+      showCart(result.carts[state.shuffleAt], "Another mix that still reaches " + state.mark + ".");
+      return;
+    }
+    state.shuffleAt = 0;
+    showCart(result.carts[0], "");
   }
 
   document.getElementById("recommend").addEventListener("click", function () {
-    const result = runPlans();
-    if (!result.ok && result.reason === "empty") {
-      clearPreview();
-      statusEl.textContent = "Pick at least one category.";
-      return;
-    }
-    if (!result.ok && result.reason === "short") {
-      clearPreview();
-      statusEl.textContent = "These categories are " + result.short + " points short of " + state.mark + ".";
-      return;
-    }
-    state.carts = result.carts;
-    state.shuffleAt = 0;
-    showCart(result.carts[0], "");
+    showResult(runPlans(), "recommend");
   });
 
   document.getElementById("shuffle").addEventListener("click", function () {
-    const result = runPlans();
-    if (!result.ok && result.reason === "empty") {
-      clearPreview();
-      statusEl.textContent = "Pick at least one category.";
-      return;
-    }
-    if (!result.ok && result.reason === "short") {
-      clearPreview();
-      statusEl.textContent = "These categories are " + result.short + " points short of " + state.mark + ".";
-      return;
-    }
-    if (result.carts.length < 2) {
-      state.carts = result.carts;
-      state.shuffleAt = 0;
-      showCart(result.carts[0], "Only one mix reaches " + state.mark + ".");
-      return;
-    }
-    state.carts = result.carts;
-    state.shuffleAt = (state.shuffleAt % (result.carts.length - 1)) + 1;
-    showCart(result.carts[state.shuffleAt], "Another mix that still reaches " + state.mark + ".");
+    showResult(runPlans(), "shuffle");
   });
 
-  addBtn.addEventListener("click", function () {
+    addBtn.addEventListener("click", function () {
     if (!state.preview) return;
     let existing = {};
     try {
