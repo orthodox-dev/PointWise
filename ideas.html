@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PointWise ideas</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="ideas">
+<header class="top">
+  <div class="brand">
+    <h1>PointWise</h1>
+    <nav class="page-nav" aria-label="Pages">
+      <a href="index.html">Catalog</a>
+      <a href="cart.html">Cart desk</a>
+      <a href="charts.html">Charts</a>
+      <a href="ideas.html" aria-current="page">Ideas</a>
+    </nav>
+    <p>Ideas</p>
+  </div>
+</header>
+<main class="ideas-main">
+  <h2>Categories</h2>
+  <div id="chips" class="idea-chips"></div>
+  <fieldset class="idea-marks">
+    <legend>Point minimum</legend>
+    <label><input type="radio" name="mark" value="35" checked> 35</label>
+    <label><input type="radio" name="mark" value="39"> 39</label>
+    <label><input type="radio" name="mark" value="44"> 44</label>
+  </fieldset>
+  <div class="idea-actions">
+    <button type="button" id="recommend">Recommend</button>
+    <button type="button" id="shuffle">Shuffle</button>
+  </div>
+  <p id="idea-status" class="idea-status" role="status"></p>
+  <p id="idea-total" class="idea-total"></p>
+  <ul id="idea-lines" class="idea-lines"></ul>
+  <button type="button" id="add-these" hidden>Add these</button>
+</main>
+<script src="price-overrides.js"></script>
+<script src="ideas-engine.js"></script>
+<script src="ideas.js"></script>
+</body>
+</html>

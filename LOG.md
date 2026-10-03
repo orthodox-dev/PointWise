@@ -95,3 +95,7 @@ Attach that deal under a single-item row ONLY when, after stripping trademark sy
 Collapsed row shows the single item's points and member price. Expanded deals show their own points, prices, and their own item numbers. Cart and favorites still key off item number.
 
 On the June 2026 list this nests 4 package deals and leaves 219 package deals as their own rows. The other rows are single items.
+
+## Ideas
+
+`ideas.html` is a fourth page pill, not part of the cart desk. Category chips use the category names in `data/products.json`. Recommend builds one whole-line preview that reaches 35, 39, or 44. It prefers the lowest member dollars, then the least leftover points, then the best points per member dollar, and it skips 0-point rows. Shuffle shows a different valid mix, or says when only one mix exists. Nothing is written to `pointwise.cart.v1` until Add these, which adds those quantities onto the cart already there.
