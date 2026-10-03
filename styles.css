@@ -407,3 +407,31 @@ tr.in-cart td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
   }
   .cart { position: static; max-height: none; }
 }
+.star {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.star.on { color: var(--leaf); }
+
+td.fav { width: 36px; text-align: center; }
+
+th.fav-col {
+  cursor: default;
+  width: 36px;
+}
+
+.rail button.fav-chip.on {
+  border-left-color: var(--leaf);
+  color: var(--leaf);
+  font-weight: 700;
+}
+
+@media (max-width: 980px) {
+  .rail button.fav-chip.on { border-color: var(--leaf); }
+}

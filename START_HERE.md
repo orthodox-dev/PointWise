@@ -18,6 +18,8 @@ If that port is taken, pass another free port that is not 4000, 5173, or 5190.
 
 Search sits on top. Categories are the left rail (they wrap into chips on a narrow window). The table sorts by member dollars per point by default: member price divided by points. Rows with 0 points stay at the bottom of that sort.
 
+A star on the row saves a favorite. It is the text color until saved, then leaf green. It is not amber. Amber stays only for items already in the cart. The Favorites chip at the top of the category rail shows only saved items. If none are saved, that view says so in one sentence. Favorites are stored in this browser under the item number and stay when `products.json` is replaced, then reconcile on load (keep ids still in the list, drop the rest, show current points and prices).
+
 Add puts a row in the cart. Quantity and remove are on the row and in the cart. The cart point total is live. The track is labeled 35 Minimum order, 39 Half shipping, and 44 Free shipping. Met marks are leaf green. The next unmet mark is named in words and is not amber. Amber is only for rows already in the cart.
 
 ## Data
@@ -26,4 +28,9 @@ Add puts a row in the cart. Quantity and remove are on the row and in the cart. 
 
 ## Not in this build
 
-See LOG.md. Favorites, monthly point recommendations, viewing a checkout cart on the site, and any website integration are notes only.
+See LOG.md. Monthly point recommendations, viewing a checkout cart on the site, and any website integration are notes only. Favorites shipped in their own phase. Replacing the product list is a later phase and is not built.
+
+## Later: replace the product list (not built)
+
+Do not scrape the site for this. When a new catalog exists, replace `data/products.json` (same `products` shape and stable `item` ids), then reload. The favorites reconcile keeps an id that is still in the list and shows that item's new points and prices. It drops ids that are gone. Do not reset the favorites key when the file changes. Producing that file from a scrape or an API is a later phase and is not built.
+

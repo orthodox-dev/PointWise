@@ -5,6 +5,7 @@ const MARKS = [
 ];
 
 const CART_KEY = "pointwise.cart.v1";
+const FAV_KEY = "pointwise.favorites.v1";
 
 const state = {
   products: [],
@@ -14,6 +15,8 @@ const state = {
   sort: "value",
   dir: "asc",
   cart: loadCart(),
+  favorites: loadFavorites(),
+  favoritesOnly: false,
 };
 
 const els = {
@@ -41,6 +44,44 @@ function loadCart() {
 
 function saveCart() {
   localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
+}
+
+function loadFavorites() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
+    const ids = Array.isArray(raw) ? raw : [];
+    return new Set(ids.filter((id) => typeof id === "string" && id));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveFavorites() {
+  localStorage.setItem(FAV_KEY, JSON.stringify([...state.favorites]));
+}
+
+function reconcileFavorites() {
+  const known = new Set(state.products.map((product) => product.item));
+  let changed = false;
+  for (const id of [...state.favorites]) {
+    if (!known.has(id)) {
+      state.favorites.delete(id);
+      changed = true;
+    }
+  }
+  if (changed) saveFavorites();
+}
+
+function isFavorite(item) {
+  return state.favorites.has(item);
+}
+
+function toggleFavorite(item) {
+  if (state.favorites.has(item)) state.favorites.delete(item);
+  else state.favorites.add(item);
+  saveFavorites();
+  renderRail();
+  renderTable();
 }
 
 function money(n) {
@@ -88,6 +129,7 @@ function sections() {
 function filtered() {
   const q = state.query.trim().toLowerCase();
   return state.products.filter((product) => {
+    if (state.favoritesOnly && !isFavorite(product.item)) return false;
     if (state.category && product.category !== state.category) return false;
     if (!state.category && state.section && product.section !== state.section) return false;
     if (!q) return true;
@@ -148,6 +190,13 @@ function nextWords(total) {
 
 function renderRail() {
   const frag = document.createDocumentFragment();
+  const favBtn = document.createElement("button");
+  favBtn.type = "button";
+  favBtn.className = "fav-chip" + (state.favoritesOnly ? " on" : "");
+  favBtn.dataset.favorites = "1";
+  favBtn.setAttribute("aria-pressed", state.favoritesOnly ? "true" : "false");
+  favBtn.append(textSpan("Favorites"), countSpan(state.favorites.size));
+  frag.append(favBtn);
   const all = document.createElement("button");
   all.type = "button";
   all.className = !state.section && !state.category ? "active" : "";
@@ -203,6 +252,18 @@ function renderTable() {
     const tr = document.createElement("tr");
     tr.dataset.item = product.item;
     if (qty) tr.className = "in-cart";
+
+    const favored = isFavorite(product.item);
+    const favTd = document.createElement("td");
+    favTd.className = "fav";
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = "star" + (favored ? " on" : "");
+    star.dataset.op = "fav";
+    star.setAttribute("aria-pressed", favored ? "true" : "false");
+    star.setAttribute("aria-label", favored ? "Remove " + product.name + " from favorites" : "Save " + product.name);
+    star.textContent = favored ? "\u2605" : "\u2606";
+    favTd.append(star);
 
     const nameTd = document.createElement("td");
     const name = document.createElement("div");
@@ -267,14 +328,16 @@ function renderTable() {
       act.append(stepper, label);
     }
 
-    tr.append(nameTd, non, member, pts, act);
+    tr.append(favTd, nameTd, non, member, pts, act);
     frag.append(tr);
   }
   if (!list.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 5;
-    td.textContent = "No products match.";
+    td.colSpan = 6;
+    td.textContent = state.favoritesOnly && state.favorites.size === 0
+      ? "No favorites saved yet."
+      : "No products match.";
     tr.append(td);
     frag.append(tr);
   }
@@ -433,6 +496,12 @@ document.querySelector("thead").addEventListener("click", (event) => {
 els.rail.addEventListener("click", (event) => {
   const btn = event.target.closest("button");
   if (!btn) return;
+  if (btn.dataset.favorites === "1") {
+    state.favoritesOnly = !state.favoritesOnly;
+    renderRail();
+    renderTable();
+    return;
+  }
   state.section = btn.dataset.section || "";
   state.category = btn.dataset.category || "";
   renderRail();
@@ -445,6 +514,10 @@ els.rows.addEventListener("click", (event) => {
   const tr = btn.closest("tr");
   const item = tr && tr.dataset.item;
   if (!item) return;
+  if (btn.dataset.op === "fav") {
+    toggleFavorite(item);
+    return;
+  }
   const qty = cartQty(item);
   if (btn.dataset.op === "add" || btn.dataset.op === "inc") setQty(item, qty + 1, btn);
   if (btn.dataset.op === "dec") setQty(item, qty - 1, btn);
@@ -471,6 +544,7 @@ fetch("data/products.json")
   })
   .then((data) => {
     state.products = data.products;
+    reconcileFavorites();
     renderRail();
     renderTable();
     renderCart(false);
