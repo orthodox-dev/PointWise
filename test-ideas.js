@@ -58,4 +58,66 @@ const ideas = require("./ideas-engine.js");
   assert.strictEqual(merged["9"], 1);
 }
 
+
+{
+  const products = [
+    { item: "a", name: "Soap", category: "Soap", points: 35, memberPrice: 5 },
+    { item: "b", name: "Tea", category: "Tea", points: 35, memberPrice: 5 }
+  ];
+  const plain = ideas.plans(products, ["Soap", "Tea"], 35);
+  assert.strictEqual(plain.carts[0].lines[0].item, "a");
+  const weighted = ideas.plans(products, ["Soap", "Tea"], 35, { weights: { Tea: 3 } });
+  assert.strictEqual(weighted.carts[0].lines[0].item, "b");
+}
+
+{
+  const products = [
+    { item: "1", name: "Soap", category: "Soap" },
+    { item: "2", name: "Tea", category: "Tea" }
+  ];
+  const weights = ideas.categorySignals(products, { "1": 2, "9": 4 }, ["2", "missing"], [
+    { categories: { Soap: 1 } },
+    { countsPoints: 10 }
+  ]);
+  assert.strictEqual(weights.Soap, 3);
+  assert.strictEqual(weights.Tea, 1);
+  assert.strictEqual(weights.Oil, undefined);
+}
+
+{
+  const products = [
+    { item: "fav", name: "Saved", category: "Soap", points: 40, memberPrice: 8 },
+    { item: "extra", name: "Extra", category: "Soap", points: 10, memberPrice: 3 },
+    { item: "tea", name: "Tea", category: "Tea", points: 40, memberPrice: 1 }
+  ];
+  const pulled = ideas.plans(products, ["Soap"], 35, {
+    pull: true,
+    favoriteItems: ["fav"],
+    weights: { Soap: 2 }
+  });
+  assert.strictEqual(pulled.ok, true);
+  const ids = pulled.carts[0].lines.map(function (line) { return line.item; }).sort();
+  assert.deepStrictEqual(ids, ["extra", "fav"]);
+  const kept = ideas.mergeCart({ "1": 1 }, pulled.carts[0].lines);
+  assert.strictEqual(kept["1"], 1);
+}
+
+{
+  const products = [
+    { item: "a", name: "A", category: "Soap", points: 40, memberPrice: 9 },
+    { item: "b", name: "B", category: "Soap", points: 40, memberPrice: 9 },
+    { item: "c", name: "C", category: "Tea", points: 40, memberPrice: 1 }
+  ];
+  const shuffled = ideas.plans(products, ["Soap"], 35, {
+    shuffle: true,
+    random: function () { return 0; },
+    weights: { Tea: 9 },
+    favoriteItems: ["a"]
+  });
+  assert.strictEqual(shuffled.shuffled, true);
+  assert.strictEqual(shuffled.carts[0].lines.length, 1);
+  assert.strictEqual(shuffled.carts[0].lines[0].item, "b");
+  assert.notStrictEqual(shuffled.carts[0].lines[0].item, "c");
+}
+
 console.log("ideas tests passed");

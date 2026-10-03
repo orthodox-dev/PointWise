@@ -26,7 +26,10 @@
         const coveredPoints = Number(point.coveredPoints);
         const countsDollars = roundMoney(point.countsDollars);
         if (!Number.isFinite(t) || !Number.isFinite(countsPoints) || !Number.isFinite(coveredPoints) || countsDollars == null) continue;
-        out.push({ t: t, countsPoints: countsPoints, coveredPoints: coveredPoints, countsDollars: countsDollars });
+        const row = { t: t, countsPoints: countsPoints, coveredPoints: coveredPoints, countsDollars: countsDollars };
+        const categories = cleanCategories(point.categories);
+        if (categories) row.categories = categories;
+        out.push(row);
       }
       return out.slice(-CAP);
     } catch (err) {
@@ -49,6 +52,7 @@
     let countsPoints = 0;
     let coveredPoints = 0;
     let countsDollars = 0;
+    const categories = {};
     const rows = lines || [];
     for (let i = 0; i < rows.length; i++) {
       const line = rows[i];
@@ -61,17 +65,43 @@
         countsPoints += qty * points;
         countsDollars += qty * price;
       }
+      const category = line.category;
+      if (typeof category === "string" && category && qty > 0) {
+        categories[category] = (categories[category] || 0) + qty;
+      }
     }
-    return {
+    const point = {
       t: t,
       countsPoints: countsPoints,
       coveredPoints: useLanes ? coveredPoints : 0,
       countsDollars: roundMoney(countsDollars),
     };
+    const mix = cleanCategories(categories);
+    if (mix) point.categories = mix;
+    return point;
+  }
+
+  function cleanCategories(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const names = Object.keys(raw).sort();
+    const out = {};
+    for (let i = 0; i < names.length; i++) {
+      const n = Number(raw[names[i]]);
+      if (!Number.isFinite(n) || n <= 0) continue;
+      out[names[i]] = n;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function sameCategories(a, b) {
+    const left = a.categories || null;
+    const right = b.categories || null;
+    if (!left && !right) return true;
+    return JSON.stringify(left) === JSON.stringify(right);
   }
 
   function sameNumbers(a, b) {
-    return a.countsPoints === b.countsPoints && a.coveredPoints === b.coveredPoints && a.countsDollars === b.countsDollars;
+    return a.countsPoints === b.countsPoints && a.coveredPoints === b.coveredPoints && a.countsDollars === b.countsDollars && sameCategories(a, b);
   }
 
   function append(storage, point) {
@@ -83,6 +113,8 @@
       coveredPoints: Number(point && point.coveredPoints),
       countsDollars: countsDollars,
     };
+    const categories = cleanCategories(point && point.categories);
+    if (categories) nextPoint.categories = categories;
     if (!Number.isFinite(nextPoint.t) || !Number.isFinite(nextPoint.countsPoints) || !Number.isFinite(nextPoint.coveredPoints) || countsDollars == null) {
       return history;
     }

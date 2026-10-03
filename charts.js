@@ -2,11 +2,33 @@ const NS = "http://www.w3.org/2000/svg";
 const LEAF = "#0F6E56";
 const MUTED = "#5C6560";
 const TEXT = "#1A1F1C";
+const PAGE = "#F7F8F6";
 const LINE = "#D9DED9";
 const MARKS = [
   { points: 35, label: "Minimum order" },
   { points: 39, label: "Half shipping" },
   { points: 44, label: "Free shipping" },
+];
+
+function mixHex(a, b, t) {
+  let out = "#";
+  for (let i = 0; i < 3; i++) {
+    const av = parseInt(a.slice(1 + i * 2, 3 + i * 2), 16);
+    const bv = parseInt(b.slice(1 + i * 2, 3 + i * 2), 16);
+    const v = Math.round(av * (1 - t) + bv * t);
+    out += v.toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+const SLICES = [
+  LEAF,
+  mixHex(LEAF, PAGE, 0.42),
+  MUTED,
+  mixHex(TEXT, LEAF, 0.4),
+  mixHex(MUTED, PAGE, 0.4),
+  mixHex(LEAF, TEXT, 0.45),
+  mixHex(TEXT, PAGE, 0.55),
 ];
 
 function svgEl(name, attrs) {
@@ -32,6 +54,20 @@ function loadCart() {
     return cart;
   } catch (err) {
     return {};
+  }
+}
+
+function activeFavoriteIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem("pointwise.favoriteLists.v1") || "null");
+    if (!raw || !Array.isArray(raw.lists) || !raw.lists.length) return [];
+    let list = raw.lists[0];
+    for (let i = 0; i < raw.lists.length; i++) {
+      if (raw.lists[i] && raw.lists[i].id === raw.activeId) list = raw.lists[i];
+    }
+    return Array.isArray(list.items) ? list.items : [];
+  } catch (err) {
+    return [];
   }
 }
 
@@ -61,13 +97,25 @@ function section(title, figure, copy) {
   block.className = "chart-block";
   const h = document.createElement("h2");
   h.textContent = title;
-  const big = document.createElement("p");
-  big.className = "chart-figure";
-  big.textContent = figure;
+  block.append(h);
+  if (figure) {
+    const big = document.createElement("p");
+    big.className = "chart-figure";
+    big.textContent = figure;
+    block.append(big);
+  }
   const p = document.createElement("p");
   p.className = "chart-copy";
   p.textContent = copy;
-  block.append(h, big, p);
+  block.append(p);
+  return block;
+}
+
+function oneLine(block, text) {
+  const note = document.createElement("p");
+  note.className = "chart-note";
+  note.textContent = text;
+  block.append(note);
   return block;
 }
 
@@ -77,11 +125,239 @@ function shorten(text, max) {
   return value.slice(0, max - 1) + "\u2026";
 }
 
+function shareRows(pairs) {
+  const rows = pairs.filter(function (row) { return row.count > 0; }).sort(function (a, b) {
+    return b.count - a.count || a.label.localeCompare(b.label);
+  });
+  const total = rows.reduce(function (sum, row) { return sum + row.count; }, 0);
+  if (!total) return [];
+  const raw = rows.map(function (row) {
+    const exact = (row.count / total) * 100;
+    return { label: row.label, count: row.count, exact: exact, pct: Math.floor(exact) };
+  });
+  let left = 100 - raw.reduce(function (sum, row) { return sum + row.pct; }, 0);
+  const order = raw.map(function (row, index) {
+    return { index: index, frac: row.exact - row.pct };
+  }).sort(function (a, b) { return b.frac - a.frac; });
+  for (let i = 0; i < left; i++) raw[order[i % order.length].index].pct += 1;
+  return raw;
+}
+
+function pieChart(title, copy, pairs, emptyText) {
+  const block = section(title, "", copy);
+  const rows = shareRows(pairs);
+  if (!rows.length) return oneLine(block, emptyText);
+  let start = 0;
+  const stops = [];
+  const legend = document.createElement("ul");
+  legend.className = "slice-legend";
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const color = SLICES[i % SLICES.length];
+    const end = start + row.exact;
+    stops.push(color + " " + start.toFixed(2) + "% " + end.toFixed(2) + "%");
+    start = end;
+    const li = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = color;
+    const name = document.createElement("span");
+    name.className = "slice-name";
+    name.textContent = row.label;
+    const pct = document.createElement("span");
+    pct.className = "slice-pct";
+    pct.textContent = row.pct + "%";
+    li.append(swatch, name, pct);
+    legend.append(li);
+  }
+  const pie = document.createElement("div");
+  pie.className = "pie";
+  pie.style.background = "conic-gradient(" + stops.join(", ") + ")";
+  pie.setAttribute("role", "img");
+  pie.setAttribute("aria-label", title);
+  block.append(pie, legend);
+  return block;
+}
+
+function buyingPairs(lines) {
+  const groups = new Map();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    groups.set(line.category, (groups.get(line.category) || 0) + line.qty);
+  }
+  return Array.from(groups.keys()).map(function (label) {
+    return { label: label, count: groups.get(label) };
+  });
+}
+
+function savingPairs(products) {
+  const byItem = {};
+  for (let i = 0; i < products.length; i++) byItem[products[i].item] = products[i].category || "Other";
+  const groups = new Map();
+  const ids = activeFavoriteIds();
+  for (let i = 0; i < ids.length; i++) {
+    const category = byItem[ids[i]];
+    if (!category) continue;
+    groups.set(category, (groups.get(category) || 0) + 1);
+  }
+  return Array.from(groups.keys()).map(function (label) {
+    return { label: label, count: groups.get(label) };
+  });
+}
+
+function savedNotBuying(products, lines) {
+  const cart = new Map();
+  for (let i = 0; i < lines.length; i++) {
+    cart.set(lines[i].category, (cart.get(lines[i].category) || 0) + lines[i].qty);
+  }
+  const saved = new Map();
+  const pairs = savingPairs(products);
+  for (let i = 0; i < pairs.length; i++) saved.set(pairs[i].label, pairs[i].count);
+  const rows = [];
+  saved.forEach(function (count, label) {
+    const bought = cart.get(label) || 0;
+    if (count > 0 && bought * 2 < count) rows.push({ label: label, saved: count, bought: bought });
+  });
+  rows.sort(function (a, b) {
+    return (b.saved - b.bought) - (a.saved - a.bought) || a.label.localeCompare(b.label);
+  });
+  return rows;
+}
+
+function gapChart(products, lines) {
+  const block = section(
+    "Saved, not in the cart",
+    "",
+    "Categories you save, that barely show up in this cart."
+  );
+  const rows = savedNotBuying(products, lines);
+  if (!rows.length) return oneLine(block, "Nothing you save is missing from the cart.");
+  const list = document.createElement("ul");
+  list.className = "plain-list";
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = row.label;
+    const detail = document.createElement("span");
+    detail.className = "slice-pct";
+    detail.textContent = "saved " + row.saved + ", in cart " + row.bought;
+    li.append(name, detail);
+    list.append(li);
+  }
+  block.append(list);
+  return block;
+}
+
+function cheapestRows(lines) {
+  const groups = new Map();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!groups.has(line.category)) groups.set(line.category, { label: line.category, dollars: 0, points: 0 });
+    const group = groups.get(line.category);
+    group.dollars += line.qty * line.memberPrice;
+    group.points += line.qty * line.points;
+  }
+  const rows = [];
+  groups.forEach(function (group) {
+    if (!(group.points > 0)) return;
+    rows.push({ label: group.label, rate: group.dollars / group.points });
+  });
+  rows.sort(function (a, b) { return a.rate - b.rate || a.label.localeCompare(b.label); });
+  return rows;
+}
+
+function cheapestChart(lines) {
+  const block = section(
+    "Cheapest points",
+    "",
+    "Where a point costs the least member dollars in this cart."
+  );
+  if (!lines.length) return oneLine(block, "Nothing in the cart yet.");
+  const rows = cheapestRows(lines);
+  if (!rows.length) return oneLine(block, "No pointed items in this cart.");
+  const best = rows[0].rate || 0.01;
+  const rowH = 32;
+  const w = 680;
+  const h = rows.length * rowH + 8;
+  const labelW = 168;
+  const svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, role: "img" });
+  const title = svgEl("title", {});
+  title.textContent = "Cheapest points";
+  svg.append(title);
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const y = 6 + i * rowH;
+    const name = svgEl("text", { x: 0, y: y + 16, fill: TEXT, "font-size": 13 });
+    name.textContent = shorten(row.label, 22);
+    const width = Math.max(4, (best / row.rate) * (w - labelW - 92));
+    svg.append(name);
+    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y, width: width, height: 16, rx: 8, fill: i === 0 ? LEAF : MUTED }));
+    const num = svgEl("text", { x: labelW + width + 6, y: y + 13, fill: MUTED, "font-size": 12 });
+    num.textContent = money(row.rate) + " / pt";
+    svg.append(num);
+  }
+  block.append(svg);
+  return block;
+}
+
+function recentPairs() {
+  const history = window.PointwiseHistory.read(localStorage).slice(-60);
+  const groups = new Map();
+  let any = false;
+  for (let i = 0; i < history.length; i++) {
+    const categories = history[i].categories;
+    if (!categories) continue;
+    any = true;
+    const names = Object.keys(categories);
+    for (let c = 0; c < names.length; c++) {
+      const n = Number(categories[names[c]]);
+      if (!(n > 0)) continue;
+      groups.set(names[c], (groups.get(names[c]) || 0) + n);
+    }
+  }
+  if (!any) return null;
+  return Array.from(groups.keys()).map(function (label) {
+    return { label: label, count: groups.get(label) };
+  });
+}
+
+function recentChart() {
+  const block = section(
+    "Recent carts",
+    "",
+    "How the last saved carts split across categories."
+  );
+  const pairs = recentPairs();
+  if (!pairs) return oneLine(block, "No saved carts with categories yet.");
+  const rows = shareRows(pairs);
+  if (!rows.length) return oneLine(block, "No saved carts with categories yet.");
+  const list = document.createElement("ul");
+  list.className = "plain-list";
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const li = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = SLICES[i % SLICES.length];
+    const name = document.createElement("span");
+    name.className = "slice-name";
+    name.textContent = row.label;
+    const pct = document.createElement("span");
+    pct.className = "slice-pct";
+    pct.textContent = row.pct + "%";
+    li.append(swatch, name, pct);
+    list.append(li);
+  }
+  block.append(list);
+  return block;
+}
+
 function pointsChart(history, live) {
   const block = section(
     "Points over time",
     String(live.countsPoints),
-    "Counts are the points that move the marks. Covered points are not on this line."
+    "Counts are the points that move the marks. Covered points stay off this line."
   );
   const series = history.length ? history : [live];
   if (history.length === 0) {
@@ -129,7 +405,7 @@ function pointsChart(history, live) {
     d += (i === 0 ? "M" : "L") + x + " " + y + " ";
     svg.append(svgEl("circle", { cx: x, cy: y, r: series.length === 1 ? 6 : 3.5, fill: LEAF }));
   }
-  svg.append(svgEl("path", { d: d.trim(), fill: "none", stroke: LEAF, "stroke-width": 2 }));
+  svg.append(svgEl("path", { d: d.trim(), fill: "none", stroke: LEAF, "stroke-width": 2.5, "stroke-linecap": "round", "stroke-linejoin": "round" }));
   const now = svgEl("text", { x: padL, y: h - 8, fill: TEXT, "font-size": 13 });
   now.textContent = "Current counts total " + live.countsPoints;
   svg.append(now);
@@ -142,9 +418,10 @@ function categoryChart(lines) {
   for (let i = 0; i < lines.length; i++) pointed += lines[i].qty * lines[i].points;
   const block = section(
     "Points by category",
-    String(pointed),
+    lines.length ? String(pointed) : "",
     "Counts move the marks. Covered is Melaleuca points or free dollars and does not."
   );
+  if (!lines.length) return oneLine(block, "Nothing in the cart yet.");
   const groups = new Map();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -158,13 +435,7 @@ function categoryChart(lines) {
   const rows = Array.from(groups.values()).sort(function (a, b) {
     return (b.counts + b.covered) - (a.counts + a.covered) || a.category.localeCompare(b.category);
   });
-  if (!rows.length) {
-    const note = document.createElement("p");
-    note.className = "chart-note";
-    note.textContent = "No pointed items in this cart.";
-    block.append(note);
-    return block;
-  }
+  if (!rows.length) return oneLine(block, "No pointed items in this cart.");
   const legend = document.createElement("p");
   legend.className = "chart-legend";
   const countsKey = document.createElement("span");
@@ -190,8 +461,8 @@ function categoryChart(lines) {
     svg.append(name);
     const countsW = (row.counts / max) * (w - labelW - 48);
     const coveredW = (row.covered / max) * (w - labelW - 48);
-    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y, width: countsW, height: 12, fill: LEAF }));
-    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y + 16, width: coveredW, height: 12, fill: MUTED }));
+    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y, width: countsW, height: 12, rx: 6, fill: LEAF }));
+    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y + 16, width: coveredW, height: 12, rx: 6, fill: MUTED }));
     const countsText = svgEl("text", { x: labelW + countsW + 6, y: y + 11, fill: TEXT, "font-size": 12 });
     countsText.textContent = String(row.counts);
     const coveredText = svgEl("text", { x: labelW + coveredW + 6, y: y + 27, fill: MUTED, "font-size": 12 });
@@ -233,18 +504,13 @@ function dollarsChart(lines) {
   for (let i = 0; i < lines.length; i++) sum += lines[i].qty * lines[i].memberPrice;
   const block = section(
     "Member dollars",
-    money(Math.round(sum * 100) / 100),
-    "This is dollars, not points. Each bar is the member price times quantity."
+    lines.length ? money(Math.round(sum * 100) / 100) : "",
+    "Dollars, not points. Each bar is the member price times how many you have."
   );
+  if (!lines.length) return oneLine(block, "Nothing in the cart yet.");
   const rows = priceRows(lines);
   const any = rows.some(function (row) { return row.dollars > 0; });
-  if (!any) {
-    const note = document.createElement("p");
-    note.className = "chart-note";
-    note.textContent = "No member dollars in this cart.";
-    block.append(note);
-    return block;
-  }
+  if (!any) return oneLine(block, "No member dollars in this cart.");
   const rowH = 32;
   const w = 680;
   const h = rows.length * rowH + 8;
@@ -259,7 +525,7 @@ function dollarsChart(lines) {
     name.textContent = shorten(row.label, 26);
     const width = (row.dollars / max) * (w - labelW - 72);
     svg.append(name);
-    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y, width: width, height: 16, fill: TEXT }));
+    svg.append(svgEl("rect", { class: "bar", x: labelW, y: y, width: width, height: 16, rx: 8, fill: LEAF }));
     const num = svgEl("text", { x: labelW + width + 6, y: y + 13, fill: MUTED, "font-size": 12 });
     num.textContent = money(row.dollars);
     svg.append(num);
@@ -271,18 +537,22 @@ function dollarsChart(lines) {
 function render(products) {
   const empty = document.getElementById("empty");
   const mount = document.getElementById("charts");
-  const lines = currentLines(products);
-  if (!lines.length) {
-    mount.replaceChildren();
-    empty.hidden = false;
-    return;
-  }
   empty.hidden = true;
+  const lines = currentLines(products);
   const lanes = {};
   for (let i = 0; i < lines.length; i++) lanes[lines[i].item] = lines[i].lane;
   const live = window.PointwiseHistory.snapshot(lines, lanes, Date.now());
   const history = window.PointwiseHistory.read(localStorage);
-  mount.replaceChildren(pointsChart(history, live), categoryChart(lines), dollarsChart(lines));
+  mount.replaceChildren(
+    pieChart("What you're buying", "Share of items in this cart, by category. Count of items, not points.", buyingPairs(lines), "Nothing in the cart yet."),
+    pieChart("What you save", "Share of the active favorites list, by category.", savingPairs(products), "Nothing saved on this list yet."),
+    gapChart(products, lines),
+    cheapestChart(lines),
+    recentChart(),
+    pointsChart(history, live),
+    categoryChart(lines),
+    dollarsChart(lines)
+  );
 }
 
 fetch("data/products.json")

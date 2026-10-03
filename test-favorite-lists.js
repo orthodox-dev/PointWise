@@ -98,4 +98,19 @@ function memory(initial) {
   assert.strictEqual(unseen.coveredPoints, 0);
 }
 
+
+{
+  const catSnap = history.snapshot(
+    [{ item: "a", qty: 2, points: 10, memberPrice: 5, category: "Soap" }],
+    null,
+    7
+  );
+  assert.deepStrictEqual(catSnap.categories, { Soap: 2 });
+  const storage = { data: {}, getItem: function (k) { return this.data[k] || null; }, setItem: function (k, v) { this.data[k] = v; } };
+  history.append(storage, catSnap);
+  const readBack = history.read(storage);
+  assert.deepStrictEqual(readBack[0].categories, { Soap: 2 });
+  assert.strictEqual(history.snapshot([{ item: "a", qty: 1, points: 1, memberPrice: 1 }], null, 8).categories, undefined);
+}
+
 console.log("favorite list and history tests passed");
