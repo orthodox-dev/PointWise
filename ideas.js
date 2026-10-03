@@ -18,6 +18,18 @@
     return Number(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
   }
 
+  function selectedLines() {
+    const names = selectedNames();
+    if (!window.PointwiseCatalog) return names;
+    const lines = {};
+    state.products.forEach(function (product) {
+      const place = window.PointwiseCatalog.place(product.category);
+      if (!place || names.indexOf(place.primary) < 0) return;
+      lines[product.category] = true;
+    });
+    return Object.keys(lines);
+  }
+
   function selectedNames() {
     return Object.keys(state.selected).filter(function (name) { return state.selected[name]; });
   }
@@ -94,7 +106,7 @@
   }
 
   function runPlans() {
-    return window.PointwiseIdeas.plans(state.products, selectedNames(), state.mark, suggestionOptions());
+    return window.PointwiseIdeas.plans(state.products, selectedLines(), state.mark, suggestionOptions());
   }
 
   function showResult(result, which) {
@@ -160,14 +172,7 @@
   });
 
   function renderChips() {
-    const names = [];
-    const seen = {};
-    state.products.forEach(function (product) {
-      if (!product.category || seen[product.category]) return;
-      seen[product.category] = true;
-      names.push(product.category);
-    });
-    names.sort(function (a, b) { return a.localeCompare(b); });
+    const names = window.PointwiseCatalog ? window.PointwiseCatalog.PRIMARIES.slice() : [];
     const frag = document.createDocumentFragment();
     names.forEach(function (name) {
       const btn = document.createElement("button");

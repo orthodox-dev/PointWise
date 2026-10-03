@@ -71,6 +71,15 @@ function activeFavoriteIds() {
   }
 }
 
+function primaryLabel(name) {
+  if (window.PointwiseCatalog) {
+    const place = window.PointwiseCatalog.place(name);
+    if (place) return place.primary;
+    if (window.PointwiseCatalog.PRIMARIES.indexOf(name) >= 0) return name;
+  }
+  return name || "Other";
+}
+
 function currentLines(products) {
   const cart = loadCart();
   const lanes = window.PointwiseHistory.loadLanes(localStorage);
@@ -82,7 +91,7 @@ function currentLines(products) {
     lines.push({
       item: product.item,
       name: product.name,
-      category: product.category || "Other",
+      category: primaryLabel(product.category),
       qty: qty,
       points: Number(product.points) || 0,
       memberPrice: Number(product.memberPrice) || 0,
@@ -192,7 +201,7 @@ function buyingPairs(lines) {
 
 function savingPairs(products) {
   const byItem = {};
-  for (let i = 0; i < products.length; i++) byItem[products[i].item] = products[i].category || "Other";
+  for (let i = 0; i < products.length; i++) byItem[products[i].item] = primaryLabel(products[i].category);
   const groups = new Map();
   const ids = activeFavoriteIds();
   for (let i = 0; i < ids.length; i++) {
@@ -313,7 +322,8 @@ function recentPairs() {
     for (let c = 0; c < names.length; c++) {
       const n = Number(categories[names[c]]);
       if (!(n > 0)) continue;
-      groups.set(names[c], (groups.get(names[c]) || 0) + n);
+      const label = primaryLabel(names[c]);
+      groups.set(label, (groups.get(label) || 0) + n);
     }
   }
   if (!any) return null;

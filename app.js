@@ -12,6 +12,9 @@ const state = {
   query: "",
   section: "",
   category: "",
+  primary: "",
+  topic: "",
+  refineOpen: false,
   sort: "value",
   dir: "asc",
   cart: loadCart(),
@@ -146,8 +149,13 @@ function sections() {
 function productMatches(product) {
   const q = state.query.trim().toLowerCase();
   if (state.favoritesOnly && !isFavorite(product.item)) return false;
+  const place = window.PointwiseCatalog && window.PointwiseCatalog.place(product.category);
   if (state.category && product.category !== state.category) return false;
-  if (!state.category && state.section && product.section !== state.section) return false;
+  if (!state.category && state.topic) {
+    if (!place || place.primary !== state.primary || place.topic !== state.topic) return false;
+  } else if (!state.category && state.primary) {
+    if (!place || place.primary !== state.primary) return false;
+  } else if (!state.category && state.section && product.section !== state.section) return false;
   if (!q) return true;
   return (
     product.name.toLowerCase().includes(q) ||
@@ -314,6 +322,9 @@ function switchList(id) {
   state.deleteArmed = false;
   state.section = "";
   state.category = "";
+  state.primary = "";
+  state.topic = "";
+  state.refineOpen = false;
   state.favoritesOnly = true;
   saveFavorites();
   renderRail();
@@ -327,6 +338,9 @@ function createList(title) {
   state.deleteArmed = false;
   state.section = "";
   state.category = "";
+  state.primary = "";
+  state.topic = "";
+  state.refineOpen = false;
   state.favoritesOnly = true;
   saveFavorites();
   renderRail();
@@ -358,45 +372,68 @@ function renderCategoryPick() {
   favBtn.dataset.favorites = "1";
   favBtn.setAttribute("aria-pressed", state.favoritesOnly ? "true" : "false");
   favBtn.append(textSpan(listTitle()), countSpan(state.favorites.size));
+  pick.append(favBtn);
 
-  const label = document.createElement("label");
-  label.className = "cat-pick-label";
-  const caption = document.createElement("span");
-  caption.textContent = "Category";
-  const select = document.createElement("select");
-  select.className = "cat-select";
-  select.setAttribute("aria-label", "Category");
-
-  function addOption(text, section, category) {
-    const opt = document.createElement("option");
-    opt.value = section + "\u001f" + category;
-    opt.textContent = text;
-    if (state.section === section && state.category === category) opt.selected = true;
-    select.append(opt);
-  }
-
-  addOption("All products", "", "");
-  for (const group of sections()) {
-    addOption(group.section, group.section, "");
-    for (const [name] of group.leaves) {
-      const full = group.section + " \u00b7 " + name;
-      addOption(group.section + " \u00b7 " + name, group.section, full);
-    }
-  }
-
-  select.addEventListener("change", function () {
-    const parts = select.value.split("\u001f");
-    state.section = parts[0] || "";
-    state.category = parts[1] || "";
-    renderRail();
-    renderTable();
+  const catalog = window.PointwiseCatalog;
+  const primaries = catalog ? catalog.PRIMARIES : [];
+  const row = document.createElement("div");
+  row.className = "primary-row";
+  const all = document.createElement("button");
+  all.type = "button";
+  all.className = "primary-btn" + (!state.primary ? " active" : "");
+  all.dataset.nav = "all";
+  all.textContent = "All products";
+  all.setAttribute("aria-pressed", !state.primary ? "true" : "false");
+  row.append(all);
+  primaries.forEach(function (name) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "primary-btn" + (state.primary === name ? " active" : "");
+    btn.dataset.primary = name;
+    btn.textContent = name;
+    btn.setAttribute("aria-pressed", state.primary === name ? "true" : "false");
+    row.append(btn);
   });
+  pick.append(row);
 
-  label.append(caption, select);
-  pick.append(favBtn, label);
+  const refine = document.createElement("button");
+  refine.type = "button";
+  refine.className = "refine-toggle";
+  refine.dataset.refine = "toggle";
+  refine.textContent = "Refine";
+  refine.disabled = !state.primary;
+  refine.setAttribute("aria-expanded", state.refineOpen ? "true" : "false");
+  pick.append(refine);
+
+  const panel = document.createElement("div");
+  panel.className = "refine-panel";
+  if (!state.refineOpen || !state.primary || !catalog) panel.hidden = true;
+  else if (!state.topic) {
+    catalog.topics(state.primary).forEach(function (topic) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.topic = topic;
+      btn.textContent = topic;
+      panel.append(btn);
+    });
+  } else {
+    const back = document.createElement("button");
+    back.type = "button";
+    back.dataset.refine = "topics";
+    back.textContent = "Topics";
+    panel.append(back);
+    catalog.linesFor(state.primary, state.topic).forEach(function (line) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.line = line;
+      btn.className = state.category === line ? "active" : "";
+      btn.textContent = line;
+      panel.append(btn);
+    });
+  }
+  pick.append(panel);
   return pick;
 }
-
 
 function renderRail() {
   const frag = document.createDocumentFragment();
@@ -743,6 +780,52 @@ els.rail.addEventListener("click", (event) => {
   if (!btn) return;
   if (btn.dataset.favorites === "1") {
     state.favoritesOnly = !state.favoritesOnly;
+    renderRail();
+    renderTable();
+    return;
+  }
+  if (btn.dataset.nav === "all") {
+    state.primary = "";
+    state.topic = "";
+    state.category = "";
+    state.section = "";
+    state.refineOpen = false;
+    renderRail();
+    renderTable();
+    return;
+  }
+  if (btn.dataset.primary) {
+    state.primary = btn.dataset.primary;
+    state.topic = "";
+    state.category = "";
+    state.section = "";
+    state.refineOpen = false;
+    renderRail();
+    renderTable();
+    return;
+  }
+  if (btn.dataset.refine === "toggle") {
+    if (!state.primary) return;
+    state.refineOpen = !state.refineOpen;
+    renderRail();
+    return;
+  }
+  if (btn.dataset.topic) {
+    state.topic = btn.dataset.topic;
+    state.category = "";
+    renderRail();
+    renderTable();
+    return;
+  }
+  if (btn.dataset.refine === "topics") {
+    state.topic = "";
+    state.category = "";
+    renderRail();
+    renderTable();
+    return;
+  }
+  if (btn.dataset.line) {
+    state.category = btn.dataset.line;
     renderRail();
     renderTable();
     return;

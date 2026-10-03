@@ -62,7 +62,7 @@ function linesFromCart() {
       qty: qty,
       points: Number(product.points) || 0,
       memberPrice: Number(product.memberPrice),
-      category: product.category || "Other",
+      category: (window.PointwiseCatalog && window.PointwiseCatalog.place(product.category) || {}).primary || product.category || "Other",
     });
   }
   return lines;

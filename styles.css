@@ -1590,3 +1590,29 @@ body.charts .slice-pct {
   height: 18px;
   accent-color: var(--leaf);
 }
+
+.cat-pick { flex-wrap: wrap; align-items: flex-start; }
+.primary-row, .refine-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+.primary-row button, .refine-toggle, .refine-panel button {
+  width: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #CFD6D2;
+  border-left-width: 1px;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--text);
+}
+.primary-row button.active, .refine-panel button.active {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: var(--white);
+  font-weight: 750;
+}
+.refine-toggle:disabled { color: var(--muted); }
+.refine-panel[hidden] { display: none; }

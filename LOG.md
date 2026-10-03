@@ -98,7 +98,7 @@ On the June 2026 list this nests 143 package deals and leaves 80 package deals a
 
 ## Ideas
 
-`ideas.html` is a fourth page pill, not part of the cart desk. Category chips use the category names in `data/products.json`. Recommend builds one whole-line preview that reaches 35, 39, or 44. It prefers the lowest member dollars, then the least leftover points, then the best points per member dollar, and it skips 0-point rows. Shuffle shows a different valid mix, or says when only one mix exists. Nothing is written to `pointwise.cart.v1` until Add these, which adds those quantities onto the cart already there.
+`ideas.html` is a fourth page pill, not part of the cart desk. Category chips are the eight primaries. The price-list line name stays on each product. Refine, closed until opened, lists topics for the selected primary and then those line names. Charts and the cart desk use the same eight. Recommend builds one whole-line preview that reaches 35, 39, or 44. It prefers the lowest member dollars, then the least leftover points, then the best points per member dollar, and it skips 0-point rows. Shuffle shows a different valid mix, or says when only one mix exists. Nothing is written to `pointwise.cart.v1` until Add these, which adds those quantities onto the cart already there.
 
 ## Future phase: refresh the product list from the site (not built, 2026-10-02)
 
