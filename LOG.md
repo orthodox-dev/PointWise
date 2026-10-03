@@ -90,12 +90,36 @@ Catalog, Cart desk, and Charts are one pill row. Cheapest on a mark puts the low
 
 A row is a package deal only if its name matches /\d+-Pack/ OR /\bBundle\b/ OR /Includes/ (Save an additional often accompanies these; it is not enough by itself).
 
-Attach that deal under a single-item row ONLY when, after stripping trademark symbols and the pack/bundle tail, the deal name equals exactly ONE single-item product name (normalized, case-insensitive). If it matches zero or more than one (flavor variants), leave the deal as its own top-level row. Never merge two different products.
+A single item stays one top row. A package deal nests under each distinct single it names. Before compare, names are normalized, then a trailing parenthetical size and a trailing save-an-additional clause are dropped. The deal stem (before 2-Pack, Bundle, or Includes) must equal that single's core name, or an Includes fragment must equal it, be a word-boundary prefix of it, or be a word-boundary suffix of a longer branded name. A prefix or suffix shared by several singles is used only when a variant word in the deal (Women, Men, 50+, Prenatal, Kids) picks one. Cores shorter than 4 characters do not match, and two item numbers with the same core are not guessed. The longest name wins a span, so a shorter name inside an already matched longer name does not also take the deal. A deal that matches nobody stays on top. The same deal may sit under each different item it includes.
 
 Collapsed row shows the single item's points and member price. Expanded deals show their own points, prices, and their own item numbers. Cart and favorites still key off item number.
 
-On the June 2026 list this nests 4 package deals and leaves 219 package deals as their own rows. The other rows are single items.
+On the June 2026 list this nests 143 package deals and leaves 80 package deals as their own rows. The other rows are single items.
 
 ## Ideas
 
 `ideas.html` is a fourth page pill, not part of the cart desk. Category chips use the category names in `data/products.json`. Recommend builds one whole-line preview that reaches 35, 39, or 44. It prefers the lowest member dollars, then the least leftover points, then the best points per member dollar, and it skips 0-point rows. Shuffle shows a different valid mix, or says when only one mix exists. Nothing is written to `pointwise.cart.v1` until Add these, which adds those quantities onto the cart already there.
+
+## Future phase: refresh the product list from the site (not built, 2026-10-02)
+
+Research only. Nothing was downloaded in bulk, and no product API was called.
+
+The public pages do not embed the catalog. sitemap.xml is an empty url set. robots.txt returns 404. The storefront loads JSON from https://depus-api.melaleuca.com. The script names category search, product-store search, and a top-products search. Product pages are /products/{id}. Member price is gated by a member-pricing flag (preferred price versus regular price). A signed-out page sets IsSignedIn to false. Product images are CDN addresses on each product record at cdnsc1.melaleuca.com, sized through the site's image tool. They are not a separate icon sheet, and the address is not guessable without the product id. Cloudflare sits in front of the site.
+
+A later refresh would be one signed-in read, only if that API returns the whole list. That was not confirmed. Do not walk page by page. Replacing data/products.json stays a later phase and must keep stable item ids. Do not clear favorite lists, the cart, price overrides, or cart history.
+
+## Future phase: live cart snapshot (not built, 2026-10-02)
+
+Research and planning only. Do not sign into a personal Melaleuca account and do not read anyone's cart.
+
+Goal: someone already signed in on their own account could give PointWise a snapshot of the active cart. PointWise runs the cart-desk split on that snapshot and shows which lines to pay in cash and which to pay with reward points, so the cash lines still reach 35 minimum order, 39 half shipping, and 44 free shipping.
+
+How a later pass might read the cart:
+- The public pages do not embed a cart. The same signed-in API host above is where the site asks for account data. The script also names shopping-list products, backup-order products, and recently purchased products. None of those was called.
+- Watch the single cart request the site already makes after the member signs in themselves. Do not crawl the catalog to rebuild the cart.
+- Each line needs an item number, name, quantity, member price, points, and whether it is paid with the member's own dollars or with reward points. Only own-dollar lines move 35, 39, and 44.
+
+What the screen would do:
+- Feed that snapshot into the existing cart desk. Do not write anything back to the Melaleuca cart.
+- Say the next unmet mark in one sentence.
+- Suggest reward points on the highest member dollars per point, and cash on the cheapest, and stop if cash points would fall under 35.
