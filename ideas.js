@@ -11,7 +11,10 @@
     mark: 35,
     carts: [],
     shuffleAt: 0,
-    preview: null
+    preview: null,
+    step: 1,
+    recommended: null,
+    shuffled: null
   };
 
   function money(n) {
@@ -43,6 +46,51 @@
     addBtn.hidden = true;
   }
 
+function isPhoneIdeas() {
+    return window.matchMedia("(max-width: 800px)").matches;
+  }
+
+  function applyIdeaStep() {
+    document.body.classList.toggle("idea-step-2", isPhoneIdeas() && state.step === 2);
+  }
+
+  function renderCompare() {
+    const host = document.getElementById("idea-compare");
+    if (!host) return;
+    host.replaceChildren();
+    host.classList.remove("has-both");
+    if (!isPhoneIdeas()) {
+      linesEl.hidden = false;
+      return;
+    }
+    const cols = [];
+    if (state.recommended) cols.push(["Recommended", state.recommended]);
+    if (state.shuffled) cols.push(["Shuffled", state.shuffled]);
+    if (cols.length === 2) host.classList.add("has-both");
+    cols.forEach(function (pair) {
+      const col = document.createElement("section");
+      const heading = document.createElement("h3");
+      heading.textContent = pair[0];
+      const ul = document.createElement("ul");
+      ul.className = "idea-lines";
+      pair[1].lines.forEach(function (line) {
+        const li = document.createElement("li");
+        li.textContent = line.name + " ? " + money(line.memberPrice) + " ? " + line.points + " pts";
+        ul.append(li);
+      });
+      col.append(heading, ul);
+      host.append(col);
+    });
+    linesEl.hidden = cols.length > 0;
+  }
+
+  function rememberIdea(which, cart) {
+    if (which === "shuffle") state.shuffled = cart;
+    else state.recommended = cart;
+    if (isPhoneIdeas()) state.step = 2;
+    applyIdeaStep();
+    renderCompare();
+  }
   function showCart(cart, note) {
     state.preview = cart.lines;
     statusEl.textContent = note || "";
@@ -123,6 +171,7 @@
     if (result.shuffled) {
       state.carts = result.carts;
       state.shuffleAt = 0;
+      rememberIdea(which, result.carts[0]);
       showCart(result.carts[0], which === "shuffle" ? "Another mix." : "A new mix.");
       return;
     }
@@ -130,14 +179,17 @@
     if (which === "shuffle") {
       if (result.carts.length < 2) {
         state.shuffleAt = 0;
+        rememberIdea(which, result.carts[0]);
         showCart(result.carts[0], "Only one mix reaches " + state.mark + ".");
         return;
       }
       state.shuffleAt = (state.shuffleAt % (result.carts.length - 1)) + 1;
+      rememberIdea(which, result.carts[state.shuffleAt]);
       showCart(result.carts[state.shuffleAt], "Another mix that still reaches " + state.mark + ".");
       return;
     }
     state.shuffleAt = 0;
+    rememberIdea(which, result.carts[0]);
     showCart(result.carts[0], "");
   }
 
@@ -207,4 +259,12 @@
     .catch(function (err) {
       statusEl.textContent = err.message;
     });
+  document.getElementById("idea-back").addEventListener("click", function () {
+    state.step = 1;
+    applyIdeaStep();
+  });
+  window.matchMedia("(max-width: 800px)").addEventListener("change", function () {
+    applyIdeaStep();
+    renderCompare();
+  });
 })();

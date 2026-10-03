@@ -15,6 +15,8 @@ const state = {
   primary: "",
   topic: "",
   refineOpen: false,
+  pointsOpen: false,
+  menuOpen: false,
   sort: "value",
   dir: "asc",
   cart: loadCart(),
@@ -435,10 +437,148 @@ function renderCategoryPick() {
   return pick;
 }
 
+function isPhone() {
+  return window.matchMedia("(max-width: 800px)").matches;
+}
+
+function sheetTitle(text) {
+  const heading = document.createElement("h2");
+  heading.className = "sheet-title";
+  heading.textContent = text;
+  return heading;
+}
+
+function renderRecentCarts() {
+  const box = document.createElement("div");
+  let history = [];
+  if (window.PointwiseHistory) history = window.PointwiseHistory.read(localStorage).slice(-5).reverse();
+  if (!history.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "No recent carts.";
+    box.append(empty);
+    return box;
+  }
+  const list = document.createElement("ul");
+  list.className = "recent-carts";
+  history.forEach(function (point) {
+    const li = document.createElement("li");
+    li.textContent = new Date(point.t).toLocaleString() + " ? " + point.countsPoints + " points";
+    list.append(li);
+  });
+  box.append(list);
+  return box;
+}
+
+function renderFiner() {
+  const box = document.createElement("div");
+  box.className = "finer";
+  const catalog = window.PointwiseCatalog;
+  if (!catalog || !state.primary) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Pick a category first.";
+    box.append(empty);
+    return box;
+  }
+  if (!state.topic) {
+    catalog.topics(state.primary).forEach(function (topic) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.dataset.topic = topic;
+      btn.textContent = topic;
+      box.append(btn);
+    });
+    return box;
+  }
+  const back = document.createElement("button");
+  back.type = "button";
+  back.dataset.refine = "topics";
+  back.textContent = "Topics";
+  box.append(back);
+  catalog.linesFor(state.primary, state.topic).forEach(function (line) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.line = line;
+    if (state.category === line) btn.className = "active";
+    btn.textContent = line;
+    box.append(btn);
+  });
+  return box;
+}
+
+function markPhrase(mark) {
+  if (!mark) return "44 free shipping met";
+  if (mark.points === 35) return "next 35 min";
+  if (mark.points === 39) return "next 39 half shipping";
+  return "next 44 free shipping";
+}
+
+function renderPointsKey(total) {
+  const host = document.getElementById("points-key");
+  if (!host) return;
+  host.replaceChildren();
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "points-key-toggle";
+  const next = MARKS.find(function (mark) { return total < mark.points; });
+  toggle.textContent = total + " points ? " + markPhrase(next);
+  toggle.setAttribute("aria-expanded", state.pointsOpen ? "true" : "false");
+  host.append(toggle);
+  if (!state.pointsOpen) return;
+  const panel = document.createElement("div");
+  panel.className = "points-key-panel";
+  const marks = document.createElement("ul");
+  MARKS.forEach(function (mark) {
+    const li = document.createElement("li");
+    const phrase = mark.points === 35 ? "35 min" : mark.points === 39 ? "39 half shipping" : "44 free shipping";
+    li.textContent = phrase + (total >= mark.points ? " ? met" : "");
+    if (next && next.points === mark.points) li.className = "is-next";
+    marks.append(li);
+  });
+  panel.append(marks);
+  const picked = state.products.filter(function (product) { return cartQty(product.item) > 0; });
+  if (!picked.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "Nothing picked yet.";
+    panel.append(empty);
+  } else {
+    const list = document.createElement("ul");
+    picked.forEach(function (product) {
+      const li = document.createElement("li");
+      li.textContent = product.name + " ? " + cartQty(product.item);
+      list.append(li);
+    });
+    panel.append(list);
+  }
+  host.append(panel);
+}
+
 function renderRail() {
   const frag = document.createDocumentFragment();
   frag.append(renderCategoryPick());
-  frag.append(renderListControls());
+  if (!isPhone()) {
+    frag.append(renderListControls());
+  } else {
+    const menu = document.createElement("button");
+    menu.type = "button";
+    menu.className = "menu-toggle";
+    menu.dataset.menu = "toggle";
+    menu.setAttribute("aria-expanded", state.menuOpen ? "true" : "false");
+    menu.textContent = state.menuOpen ? "Close menu" : "Menu";
+    frag.append(menu);
+    const sheet = document.createElement("div");
+    sheet.className = "phone-sheet";
+    sheet.hidden = !state.menuOpen;
+    sheet.append(sheetTitle("Favorite lists"));
+    sheet.append(renderListControls());
+    sheet.append(sheetTitle("Recent carts"));
+    sheet.append(renderRecentCarts());
+    sheet.append(sheetTitle("Finer categories"));
+    sheet.append(renderFiner());
+    frag.append(sheet);
+  }
   els.rail.replaceChildren(frag);
 }
 
@@ -615,6 +755,7 @@ function placeCart(body, total) {
   bar.append(totalEl, nextEl);
   els.cart.classList.toggle("is-open", !!state.cartOpen);
   els.cart.replaceChildren(body, bar);
+  renderPointsKey(total);
 }
 
 function renderCart(bump) {
@@ -778,6 +919,11 @@ els.rail.addEventListener("click", (event) => {
   }
   const btn = event.target.closest("button");
   if (!btn) return;
+  if (btn.dataset.menu === "toggle") {
+    state.menuOpen = !state.menuOpen;
+    renderRail();
+    return;
+  }
   if (btn.dataset.favorites === "1") {
     state.favoritesOnly = !state.favoritesOnly;
     renderRail();
@@ -903,3 +1049,15 @@ fetch("data/products.json")
   .catch((err) => {
     els.count.textContent = err.message;
   });
+
+const pointsKey = document.getElementById("points-key");
+if (pointsKey) {
+  pointsKey.addEventListener("click", function (event) {
+    if (!event.target.closest(".points-key-toggle")) return;
+    state.pointsOpen = !state.pointsOpen;
+    renderPointsKey(cartPoints());
+  });
+}
+window.matchMedia("(max-width: 800px)").addEventListener("change", function () {
+  renderRail();
+});
