@@ -20,8 +20,6 @@ const state = {
   addingList: false,
   deleteArmed: false,
   cartOpen: false,
-  layout: "compact",
-  catsOpen: false,
   openDeals: {},
 };
 
@@ -400,74 +398,10 @@ function renderCategoryPick() {
 }
 
 
-function renderCategoryToggle() {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "cat-toggle";
-  btn.dataset.catToggle = "1";
-  const current = state.category || state.section || "All products";
-  btn.textContent = (state.catsOpen ? "Hide categories: " : "Categories: ") + current;
-  btn.setAttribute("aria-expanded", state.catsOpen ? "true" : "false");
-  return btn;
-}
-
-function applyLayout() {
-  document.body.classList.remove("layout-compact", "layout-sticky", "layout-collapsed");
-  document.body.classList.add("layout-" + state.layout);
-  document.body.classList.toggle("is-cats-open", state.layout === "collapsed" && state.catsOpen);
-  document.querySelectorAll(".layout-tabs [data-layout]").forEach(function (btn) {
-    const on = btn.dataset.layout === state.layout;
-    btn.setAttribute("aria-selected", on ? "true" : "false");
-    btn.classList.toggle("on", on);
-  });
-}
-
 function renderRail() {
   const frag = document.createDocumentFragment();
-  frag.append(renderListControls());
   frag.append(renderCategoryPick());
-  frag.append(renderCategoryToggle());
-  const scroll = document.createElement("div");
-  scroll.className = "rail-scroll";
-  const favBtn = document.createElement("button");
-  favBtn.type = "button";
-  favBtn.className = "fav-chip" + (state.favoritesOnly ? " on" : "");
-  favBtn.dataset.favorites = "1";
-  favBtn.setAttribute("aria-pressed", state.favoritesOnly ? "true" : "false");
-  favBtn.append(textSpan(listTitle()), countSpan(state.favorites.size));
-  scroll.append(favBtn);
-  const all = document.createElement("button");
-  all.type = "button";
-  all.className = !state.section && !state.category ? "active" : "";
-  all.dataset.section = "";
-  all.dataset.category = "";
-  all.append(textSpan("All products"), countSpan(state.products.length));
-  scroll.append(all);
-
-  for (const group of sections()) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.dataset.section = group.section;
-    btn.dataset.category = "";
-    if (state.section === group.section && !state.category) btn.className = "active";
-    btn.append(textSpan(group.section), countSpan(group.total));
-    scroll.append(btn);
-    const open = state.section === group.section || group.leaves.some(([name]) => state.category === group.section + " · " + name);
-    if (open) {
-      for (const [name, n] of group.leaves) {
-        const sub = document.createElement("button");
-        sub.type = "button";
-        sub.className = "sub";
-        const full = group.section + " · " + name;
-        sub.dataset.section = group.section;
-        sub.dataset.category = full;
-        if (state.category === full) sub.classList.add("active");
-        sub.append(textSpan(name), countSpan(n));
-        scroll.append(sub);
-      }
-    }
-  }
-  frag.append(scroll);
+  frag.append(renderListControls());
   els.rail.replaceChildren(frag);
 }
 
@@ -762,17 +696,6 @@ function defaultDir(sort) {
   return "asc";
 }
 
-const layoutTabs = document.querySelector(".layout-tabs");
-if (layoutTabs) {
-  layoutTabs.addEventListener("click", function (event) {
-    const btn = event.target.closest("[data-layout]");
-    if (!btn) return;
-    state.layout = btn.dataset.layout;
-    applyLayout();
-  });
-}
-applyLayout();
-
 els.q.addEventListener("input", () => {
   state.query = els.q.value;
   renderTable();
@@ -818,12 +741,6 @@ els.rail.addEventListener("click", (event) => {
   }
   const btn = event.target.closest("button");
   if (!btn) return;
-  if (btn.dataset.catToggle === "1") {
-    state.catsOpen = !state.catsOpen;
-    applyLayout();
-    renderRail();
-    return;
-  }
   if (btn.dataset.favorites === "1") {
     state.favoritesOnly = !state.favoritesOnly;
     renderRail();
