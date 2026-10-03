@@ -1087,3 +1087,89 @@ body.charts .chart-block h2 {
 
   body.charts .charts-empty { margin-left: 16px; margin-right: 16px; }
 }
+
+.cat-pick { display: none; }
+
+.cat-pick-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cat-select {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  color: var(--text);
+}
+
+@media (max-width: 800px) {
+  .cat-pick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .cat-pick .fav-chip {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 44px;
+    border: 1px solid #CFD6D2;
+    border-left-width: 1px;
+    border-radius: 999px;
+    background: var(--white);
+    padding: 8px 14px;
+  }
+
+  .cat-pick .fav-chip.on {
+    background: var(--leaf);
+    border-color: var(--leaf);
+    color: var(--white);
+    font-weight: 750;
+  }
+
+  .cat-pick .fav-chip.on .n { color: var(--white); }
+
+  .rail-scroll { display: none; }
+
+  .top,
+  .layout,
+  .rail,
+  main,
+  .table-wrap,
+  .cart,
+  .page-nav,
+  .search-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  #rows,
+  #rows tr,
+  #rows td,
+  .table-wrap table {
+    max-width: 100%;
+  }
+}
