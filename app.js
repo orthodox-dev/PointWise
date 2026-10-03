@@ -5,7 +5,7 @@ const MARKS = [
 ];
 
 const CART_KEY = "pointwise.cart.v1";
-const FAV_KEY = "pointwise.favorites.v1";
+const favStore = window.PointwiseLists.load(localStorage);
 
 const state = {
   products: [],
@@ -15,8 +15,10 @@ const state = {
   sort: "value",
   dir: "asc",
   cart: loadCart(),
-  favorites: loadFavorites(),
+  favorites: new Set(window.PointwiseLists.activeList(favStore).items),
   favoritesOnly: false,
+  addingList: false,
+  deleteArmed: false,
 };
 
 const els = {
@@ -46,30 +48,27 @@ function saveCart() {
   localStorage.setItem(CART_KEY, JSON.stringify(state.cart));
 }
 
-function loadFavorites() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(FAV_KEY) || "[]");
-    const ids = Array.isArray(raw) ? raw : [];
-    return new Set(ids.filter((id) => typeof id === "string" && id));
-  } catch {
-    return new Set();
-  }
+function syncFavorites() {
+  state.favorites = new Set(window.PointwiseLists.activeList(favStore).items);
 }
 
 function saveFavorites() {
-  localStorage.setItem(FAV_KEY, JSON.stringify([...state.favorites]));
+  window.PointwiseLists.save(localStorage, favStore);
+  syncFavorites();
 }
 
 function reconcileFavorites() {
-  const known = new Set(state.products.map((product) => product.item));
-  let changed = false;
-  for (const id of [...state.favorites]) {
-    if (!known.has(id)) {
-      state.favorites.delete(id);
-      changed = true;
-    }
+  const known = state.products.map((product) => product.item);
+  const dropped = window.PointwiseLists.reconcile(favStore, known);
+  if (dropped) saveFavorites();
+  else {
+    window.PointwiseLists.mirror(localStorage, favStore);
+    syncFavorites();
   }
-  if (changed) saveFavorites();
+}
+
+function listTitle() {
+  return window.PointwiseLists.activeList(favStore).title;
 }
 
 function isFavorite(item) {
@@ -77,11 +76,27 @@ function isFavorite(item) {
 }
 
 function toggleFavorite(item) {
-  if (state.favorites.has(item)) state.favorites.delete(item);
-  else state.favorites.add(item);
+  window.PointwiseLists.toggle(favStore, item);
   saveFavorites();
   renderRail();
   renderTable();
+}
+
+function recordCatalogHistory() {
+  if (!window.PointwiseHistory) return;
+  const lanes = window.PointwiseHistory.loadLanes(localStorage);
+  const lines = [];
+  for (const product of state.products) {
+    const qty = cartQty(product.item);
+    if (!qty) continue;
+    lines.push({
+      item: product.item,
+      qty: qty,
+      points: pointsOf(product) || 0,
+      memberPrice: Number(product.memberPrice) || 0,
+    });
+  }
+  window.PointwiseHistory.append(localStorage, window.PointwiseHistory.snapshot(lines, lanes, Date.now()));
 }
 
 function money(n) {
@@ -188,14 +203,142 @@ function nextWords(total) {
   return remain + " " + noun + " to " + next.label + ".";
 }
 
+function renderListControls() {
+  const box = document.createElement("div");
+  box.className = "list-box";
+  const switcher = document.createElement("div");
+  switcher.className = "list-switch";
+  for (const list of favStore.lists) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.listId = list.id;
+    btn.className = list.id === favStore.activeId ? "on" : "";
+    btn.setAttribute("aria-pressed", list.id === favStore.activeId ? "true" : "false");
+    btn.textContent = list.title;
+    switcher.append(btn);
+  }
+  box.append(switcher);
+
+  const titleLabel = document.createElement("label");
+  titleLabel.className = "list-rename";
+  titleLabel.textContent = "Title";
+  const titleInput = document.createElement("input");
+  titleInput.className = "list-title";
+  titleInput.value = listTitle();
+  titleInput.setAttribute("aria-label", "List title");
+  titleInput.addEventListener("change", () => {
+    if (!window.PointwiseLists.renameActive(favStore, titleInput.value)) {
+      renderRail();
+      return;
+    }
+    saveFavorites();
+    renderRail();
+    renderTable();
+  });
+  titleInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      titleInput.blur();
+    }
+  });
+  titleLabel.append(titleInput);
+  box.append(titleLabel);
+
+  const addToggle = document.createElement("button");
+  addToggle.type = "button";
+  addToggle.dataset.listAction = "add-toggle";
+  addToggle.textContent = state.addingList ? "Close" : "New list";
+  box.append(addToggle);
+  if (state.addingList) {
+    const row = document.createElement("div");
+    row.className = "list-add";
+    const input = document.createElement("input");
+    input.className = "list-name";
+    input.placeholder = "Title";
+    input.setAttribute("aria-label", "New list title");
+    const add = document.createElement("button");
+    add.type = "button";
+    add.dataset.listAction = "add";
+    add.textContent = "Add";
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        createList(input.value);
+      } else if (event.key === "Escape") {
+        state.addingList = false;
+        renderRail();
+      }
+    });
+    row.append(input, add);
+    box.append(row);
+    setTimeout(() => input.focus(), 0);
+  }
+  if (favStore.lists.length > 1) {
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "list-delete";
+    remove.dataset.listAction = "delete";
+    remove.textContent = state.deleteArmed ? "Delete " + listTitle() + " now" : "Delete list";
+    box.append(remove);
+    if (state.deleteArmed) {
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.dataset.listAction = "cancel-delete";
+      cancel.textContent = "Cancel";
+      box.append(cancel);
+    }
+  }
+  return box;
+}
+
+function switchList(id) {
+  if (!window.PointwiseLists.setActive(favStore, id)) return;
+  state.deleteArmed = false;
+  state.section = "";
+  state.category = "";
+  state.favoritesOnly = true;
+  saveFavorites();
+  renderRail();
+  renderTable();
+}
+
+function createList(title) {
+  const list = window.PointwiseLists.addList(favStore, title);
+  if (!list) return;
+  state.addingList = false;
+  state.deleteArmed = false;
+  state.section = "";
+  state.category = "";
+  state.favoritesOnly = true;
+  saveFavorites();
+  renderRail();
+  renderTable();
+}
+
+function armOrDeleteList() {
+  if (favStore.lists.length < 2) return;
+  if (!state.deleteArmed) {
+    state.deleteArmed = true;
+    renderRail();
+    return;
+  }
+  window.PointwiseLists.deleteActive(favStore);
+  state.deleteArmed = false;
+  state.favoritesOnly = true;
+  saveFavorites();
+  renderRail();
+  renderTable();
+}
+
 function renderRail() {
   const frag = document.createDocumentFragment();
+  frag.append(renderListControls());
   const favBtn = document.createElement("button");
   favBtn.type = "button";
   favBtn.className = "fav-chip" + (state.favoritesOnly ? " on" : "");
   favBtn.dataset.favorites = "1";
   favBtn.setAttribute("aria-pressed", state.favoritesOnly ? "true" : "false");
-  favBtn.append(textSpan("Favorites"), countSpan(state.favorites.size));
+  favBtn.append(textSpan(listTitle()), countSpan(state.favorites.size));
   frag.append(favBtn);
   const all = document.createElement("button");
   all.type = "button";
@@ -336,7 +479,7 @@ function renderTable() {
     const td = document.createElement("td");
     td.colSpan = 6;
     td.textContent = state.favoritesOnly && state.favorites.size === 0
-      ? "No favorites saved yet."
+      ? "Nothing saved in " + listTitle() + "."
       : "No products match.";
     tr.append(td);
     frag.append(tr);
@@ -456,6 +599,7 @@ function setQty(item, qty, anchor) {
   if (qty <= 0) delete state.cart[item];
   else state.cart[item] = qty;
   saveCart();
+  recordCatalogHistory();
   const product = state.products.find((row) => row.item === item);
   const delta = cartPoints() - before;
   if (delta > 0 && anchor) floater(anchor, "+" + delta);
@@ -494,6 +638,24 @@ document.querySelector("thead").addEventListener("click", (event) => {
 });
 
 els.rail.addEventListener("click", (event) => {
+  if (event.target.closest(".list-box")) {
+    const btn = event.target.closest("button");
+    if (!btn) return;
+    if (btn.dataset.listId) switchList(btn.dataset.listId);
+    else if (btn.dataset.listAction === "add-toggle") {
+      state.addingList = !state.addingList;
+      state.deleteArmed = false;
+      renderRail();
+    } else if (btn.dataset.listAction === "add") {
+      const input = btn.parentElement.querySelector(".list-name");
+      createList(input ? input.value : "");
+    } else if (btn.dataset.listAction === "delete") armOrDeleteList();
+    else if (btn.dataset.listAction === "cancel-delete") {
+      state.deleteArmed = false;
+      renderRail();
+    }
+    return;
+  }
   const btn = event.target.closest("button");
   if (!btn) return;
   if (btn.dataset.favorites === "1") {
@@ -532,6 +694,7 @@ els.cart.addEventListener("click", (event) => {
   if (event.target.id === "clear") {
     state.cart = {};
     saveCart();
+    recordCatalogHistory();
     renderTable();
     renderCart(true);
   }

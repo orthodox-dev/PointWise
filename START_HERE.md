@@ -47,3 +47,12 @@ A member price can be corrected on the desk. The correction is kept in `pointwis
 Producing a new products.json from a scrape or an API is still not built.
 
 A future list update must keep stable item ids, must not clear pointwise.cart.v1, pointwise.favorites.v1, or pointwise.priceOverrides.v1, and must merge or reapply price overrides after replace.
+
+
+## Favorite lists and charts
+
+The catalog can hold more than one titled favorite list. The active list is what the star and the filter use. Open Charts from the catalog header or from the cart desk. Charts are a separate page: counts points over time, points by category, and member dollars. Do not deploy. Preview remains node server.js 8737.
+
+Producing a new products.json from a scrape or an API is still not built.
+
+A future products.json replace must keep stable item ids and must not clear pointwise.favoriteLists.v1, pointwise.favorites.v1, pointwise.cart.v1, pointwise.priceOverrides.v1, or pointwise.cartHistory.v1.

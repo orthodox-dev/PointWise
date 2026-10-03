@@ -86,17 +86,14 @@ function commitQty(item, qty) {
   if (!lines.length) {
     state.moved = false;
     state.lanes = {};
-    return;
-  }
-  if (!state.moved) {
+  } else if (!state.moved) {
     applySuggestion();
-    return;
-  }
-  if (qty <= 0) {
+  } else if (qty <= 0) {
     delete state.lanes[item];
-    return;
+  } else if (!existed) {
+    state.lanes[item] = "counts";
   }
-  if (!existed) state.lanes[item] = "counts";
+  recordDeskHistory();
 }
 
 function totalsFromLanes() {
@@ -144,12 +141,24 @@ function nextWords(countsPoints) {
   return remain + " " + noun + " to " + next.label + ".";
 }
 
+
+function recordDeskHistory() {
+  if (!window.PointwiseHistory) return;
+  const lines = linesFromCart();
+  const lanes = {};
+  for (let i = 0; i < lines.length; i++) {
+    lanes[lines[i].item] = state.lanes[lines[i].item] === "covered" ? "covered" : "counts";
+  }
+  localStorage.setItem(window.PointwiseHistory.LANES_KEY, JSON.stringify(lanes));
+  window.PointwiseHistory.append(localStorage, window.PointwiseHistory.snapshot(lines, lanes, Date.now()));
+}
 function moveLine(item, lane) {
   if (!state.cart[item]) return;
   const current = state.lanes[item] === "covered" ? "covered" : "counts";
   if (current === lane) return;
   state.lanes[item] = lane;
   state.moved = true;
+  recordDeskHistory();
   renderDesk();
 }
 
@@ -175,6 +184,7 @@ function savePrice(item, price) {
   else overrides[item] = price;
   window.PointwisePrices.save(localStorage, overrides);
   product.memberPrice = price;
+  recordDeskHistory();
   renderHits();
   renderDesk();
   if (price !== filePrice) writePrice(item, price);
@@ -545,6 +555,7 @@ fetch("data/products.json")
     if (applied.dropped) window.PointwisePrices.save(localStorage, applied.overrides);
     state.filePrices = applied.filePrices;
     applySuggestion();
+    recordDeskHistory();
     renderHits();
     renderDesk();
     renderNote();

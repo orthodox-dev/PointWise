@@ -63,3 +63,20 @@ What shipped:
 Producing a new products.json from a scrape or an API is still not built. Do not deploy. Preview stays node server.js 8737.
 
 A future list update must keep stable item ids, must not clear pointwise.cart.v1, pointwise.favorites.v1, or pointwise.priceOverrides.v1, and must merge or reapply price overrides after replace.
+
+
+## Favorite lists
+
+Scope: more than one titled list of item numbers. A person might keep a list for themselves, a spouse, or a parent. Stars on the catalog still toggle only the active list. The Favorites chip shows that list's title once you are looking at it, and filters to it. Switching a list shows its saved rows immediately.
+
+Storage is `pointwise.favoriteLists.v1`: `{ activeId, lists: [{ id, title, items }] }`. On the first load, if that key is missing, one list titled Favorites is created from `pointwise.favorites.v1`. That older key is kept equal to the active list so earlier code still sees it. Item numbers that are no longer in the product file are dropped from every list, and storage is rewritten only when something was dropped. Prices and points still come from the current row.
+
+## Cart charts
+
+Scope: `charts.html`, linked from the catalog header and from the cart desk. The charts are not inside the cart desk columns. History is `pointwise.cartHistory.v1`, up to 60 points of `{ t, countsPoints, coveredPoints, countsDollars }`. A new point is stored when the desk loads and when quantity, lane, or price changes there, and when the catalog changes a quantity. The same three numbers are not stored twice in a row. The desk also remembers which lane each cart item is in under `pointwise.cartLanes.v1` so the category chart can show counts versus covered. Counts means dollars that move the marks. Covered means Melaleuca points or free dollars that do not.
+
+The page draws three inline pictures, with no chart library. Points over time is a line of counts points, with marks at 35 Minimum order, 39 Half shipping, and 44 Free shipping. One snapshot is said in one sentence and the current counts total is still shown against those marks. Category bars are points in the current cart only. Member-dollar bars are labeled as dollars, not points. An empty cart is one sentence.
+
+Producing a new products.json from a scrape or an API is still not built. Do not deploy. Preview remains node server.js 8737.
+
+A future products.json replace must keep stable item ids and must not clear pointwise.favoriteLists.v1, pointwise.favorites.v1, pointwise.cart.v1, pointwise.priceOverrides.v1, or pointwise.cartHistory.v1.
