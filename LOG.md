@@ -48,3 +48,18 @@ When a newer catalog is ready:
 3. Points and prices for a kept favorite come from the new file. The app does not store a price snapshot with the favorite.
 
 How that file is produced (a future scrape or an API) is a separate phase and is not built here.
+
+
+## Cart desk
+
+Scope: a second page, `cart.html`, linked from the catalog header as Cart desk. Search, price write-back, and counts versus covered. The catalog stays usable. Its sticky cart still totals every point in `pointwise.cart.v1`. The desk is where a point either counts toward 35, 39, and 44 or does not. No deploy.
+
+What shipped:
+
+- One search field on the desk: "Find it while you're on the site". It matches a name or item number from `data/products.json`. Add stores quantity on `pointwise.cart.v1`. Enter adds the only visible match.
+- Click a member price, type, then Enter or blur saves. Escape cancels. A finite price of 0 or more that differs from the file is stored in `pointwise.priceOverrides.v1` and posted to `POST /api/price` on this page's port. The server binds 127.0.0.1 only and replaces that one `memberPrice` in `data/products.json` without rewriting the other rows. If the post fails, the override stays and the page says the list file was not written. If it succeeds, the page says the list was updated. On every load, an override wins until the file price equals it, then that override is dropped. Points stay as stored.
+- Counts is the smallest set of whole lines that reaches the highest of 35, 39, and 44 the whole cart can reach. Tie breaks are least leftover points, then best points per member dollar, then fewest lines. A 0-point line cannot fill a target. Under 35, every line stays in Counts and nothing is Covered. The track on this page uses Counts points only. Moving a line does not reshuffle the others. Restore suggestion puts that split back.
+
+Producing a new products.json from a scrape or an API is still not built. Do not deploy. Preview stays node server.js 8737.
+
+A future list update must keep stable item ids, must not clear pointwise.cart.v1, pointwise.favorites.v1, or pointwise.priceOverrides.v1, and must merge or reapply price overrides after replace.

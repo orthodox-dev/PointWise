@@ -537,6 +537,13 @@ els.cart.addEventListener("click", (event) => {
   }
 });
 
+
+function applyStoredPrices() {
+  if (!window.PointwisePrices) return;
+  const loaded = PointwisePrices.load(localStorage);
+  const applied = PointwisePrices.apply(state.products, loaded);
+  if (applied.dropped) PointwisePrices.save(localStorage, applied.overrides);
+}
 fetch("data/products.json")
   .then((res) => {
     if (!res.ok) throw new Error("Could not load products.json");
@@ -544,6 +551,7 @@ fetch("data/products.json")
   })
   .then((data) => {
     state.products = data.products;
+    applyStoredPrices();
     reconcileFavorites();
     renderRail();
     renderTable();

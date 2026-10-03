@@ -34,3 +34,16 @@ See LOG.md. Monthly point recommendations, viewing a checkout cart on the site, 
 
 Do not scrape the site for this. When a new catalog exists, replace `data/products.json` (same `products` shape and stable `item` ids), then reload. The favorites reconcile keeps an id that is still in the list and shows that item's new points and prices. It drops ids that are gone. Do not reset the favorites key when the file changes. Producing that file from a scrape or an API is a later phase and is not built.
 
+
+
+## Cart desk
+
+From the catalog header, open Cart desk, or go to http://127.0.0.1:8737/cart.html while `node server.js 8737` is running. Do not deploy. Preview stays node server.js 8737.
+
+The desk searches the same list and splits the cart. Counts are paid with their own dollars. Only those points move 35 Minimum order, 39 Half shipping, and 44 Free shipping. Covered is paid with Melaleuca points or free dollars, and those points do not move the marks. The catalog cart still shows the full point total.
+
+A member price can be corrected on the desk. The correction is kept in `pointwise.priceOverrides.v1`. When the local server accepts it, the same price is written to that one product in `data/products.json`.
+
+Producing a new products.json from a scrape or an API is still not built.
+
+A future list update must keep stable item ids, must not clear pointwise.cart.v1, pointwise.favorites.v1, or pointwise.priceOverrides.v1, and must merge or reapply price overrides after replace.
