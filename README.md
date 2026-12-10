@@ -4,6 +4,29 @@ PointWise is a local catalog and cart for planning orders around points. It uses
 
 > **Unofficial.** PointWise is a personal tool. It is not affiliated with, endorsed by, or connected to Melaleuca. It does not open the Melaleuca website, scrape it, sign in to an account, or place orders.
 
+## Built with Grok
+
+PointWise is built iteratively with Grok Build (CLI + editor) and Cursor. I plan in markdown first, then let the agent implement, test, and refine.
+
+**How I plan**
+
+- Write what the app should do, how to run it, and what is not built yet in markdown before changing code.
+- Log each build step as it happens.
+
+**Markdown files in this repo**
+
+- `START_HERE.md`: the brief for a new session: how to run it, what each page does, the data, and what is not built.
+- `LOG.md`: the append-only build log.
+- `README.md`: features, setup, and the update history.
+
+**How the work moves**
+
+- Develop on `bot-pointwise`, check it locally, then fast-forward `main`, which the live site deploys from.
+
+**Agent routing**
+
+- A primary Grok Bot routes work to specialist bots: `coder-v1` for code, `astro-review` for the review pass before a commit, `ui-taste` for UI advice, and `ticket-router` for tickets.
+
 ## Update history
 
 Newest first. Each entry is one commit on `main` (date and short hash). The full build notes are in [LOG.md](LOG.md).
